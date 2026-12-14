@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>GREEN STORE 근무 보고</title>
+<meta name="robots" content="noindex">
+<link href="https://cdn.jsdelivr.net/npm/@kfonts/nanum-square-round@0.2.0/index.css" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0c1a17);--ink:light-dark(#14231f,#e6f1ee);--mut:light-dark(#5a6b66,#97ada7);--g:light-dark(#007764,#3dbf9f);--gd:light-dark(#005a4b,#2fa386);--on:light-dark(#fff,#04241d);--red:light-dark(#d93025,#ff6b5e);--pan:light-dark(#e8f3f0,#132823);--line:light-dark(#cfe0db,#24403a);--card:light-dark(#fff,#10211d);--warn:light-dark(#b35c00,#ffb15c);--r:16px}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "나눔스퀘어라운드","NanumSquareRound","Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-weight:800;line-height:1.2;margin:0}h1{font-size:26px}h2{font-size:20px}h3{font-size:16px}
+.wrap{max-width:560px;margin:0 auto;padding:0 16px}
+header{padding:16px 0 10px;display:flex;align-items:center;justify-content:space-between;gap:10px}
+.logo{height:36px;display:block}
+@media(prefers-color-scheme:dark){.logo{filter:brightness(1.6)}}
+main{padding:6px 0 60px;display:grid;gap:16px}
+.card{background:var(--card);border:1.5px solid var(--line);border-radius:var(--r);padding:16px;display:grid;gap:12px}
+.hello{background:var(--pan);border-radius:var(--r);padding:16px}
+.meta{color:var(--mut);font-size:13px}
+label{display:grid;gap:4px;font-size:13px;color:var(--mut)}
+input,select,textarea,button{font:inherit;font-size:16px;color:var(--ink)}
+input,select,textarea{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px 12px;min-height:46px;width:100%}
+textarea{min-height:90px}
+button{min-height:48px;padding:8px 18px;border-radius:999px;border:1.5px solid var(--line);background:var(--card);cursor:pointer;font-weight:800}
+button.p{background:var(--g);border-color:var(--g);color:var(--on)}
+button.q{border:0;background:none;color:var(--g);padding:8px;min-height:40px}
+button:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:3px solid var(--g);outline-offset:2px}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.pun{display:grid;gap:6px;align-content:start;padding:12px;border-radius:12px;background:var(--pan)}
+.tm{font-size:28px;font-weight:800;font-variant-numeric:tabular-nums}
+.thumb{width:100%;max-width:140px;aspect-ratio:4/3;object-fit:cover;border-radius:10px}
+.pill{display:inline-block;font-size:12px;font-weight:800;padding:2px 10px;border-radius:999px;background:var(--pan);color:var(--g)}
+.pill.w{color:var(--warn)}.pill.r{color:var(--red)}
+.req{color:var(--red);font-weight:800;font-size:12px;margin-left:4px}
+.orow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1fr) auto;gap:6px;align-items:center}
+.orow .nm{grid-column:1/-1}
+.amt{text-align:right;font-variant-numeric:tabular-nums;font-size:14px;color:var(--mut)}
+.tot{display:flex;justify-content:space-between;font-weight:800}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.seg button.on{background:var(--g);border-color:var(--g);color:var(--on)}
+.kp{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1px;background:var(--line);border:1.5px solid var(--line);border-radius:var(--r);overflow:hidden}
+.kp div{background:var(--card);padding:12px 14px}.kp b{display:block;font-size:24px;font-weight:800;color:var(--g)}
+.list{display:grid;gap:8px}.it{border:1px solid var(--line);border-radius:12px;padding:10px 12px;display:grid;gap:2px}
+.err{color:var(--red);font-size:14px}
+#cam{position:fixed;inset:0;background:#000;display:none;flex-direction:column;z-index:20}
+#cam.on{display:flex}#cam video{flex:1;width:100%;object-fit:cover;min-height:0}
+#cam .bar{display:flex;gap:10px;padding:14px;justify-content:center;background:#000}
+#cam .clock{position:absolute;top:14px;left:0;right:0;text-align:center;color:#fff;font-weight:800;text-shadow:0 1px 4px #000}
+.shut{width:76px;height:76px;border-radius:50%;border:5px solid #fff;background:var(--g);padding:0}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:999px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:30;max-width:90vw}
+.toast.on{opacity:1}
+@media(prefers-reduced-motion:reduce){.toast{transition:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header><img class="logo" src="logo.png" alt="GREEN STORE"><span id="who" class="meta"></span></header>
+<main id="app"><p class="meta">불러오는 중…</p></main>
+</div>
+<div id="cam" role="dialog" aria-label="사진 촬영"><div class="clock" id="camT"></div><video id="vid" playsinline muted></video>
+<div class="bar"><button id="camX" style="color:#fff;background:none;border-color:#fff">취소</button><button class="shut" id="shut" aria-label="촬영"></button></div></div>
+<div class="toast" id="toast"></div>
+<script src="config.js"></script>
+<script>
+{
+const C=window.APP_CONFIG||{};
+const H=()=>{const o={apikey:C.key};if(/^eyJ/.test(C.key||''))o.Authorization='Bearer '+C.key;return o};
+const $=s=>document.querySelector(s), app=$('#app');
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const won=n=>Number(n||0).toLocaleString('ko-KR');
+const man=n=>{n=Number(n||0);return n>=10000?(Math.round(n/1000)/10).toLocaleString('ko-KR')+'만':won(n)};
+const hm=t=>t?new Date(t).toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit',hour12:false,timeZone:'Asia/Seoul'}):'';
+const dlab=d=>{const x=new Date(d+'T00:00:00');return `${x.getMonth()+1}/${x.getDate()}(${'일월화수목금토'[x.getDay()]})`};
+let tok=null;try{tok=localStorage.getItem('gs_tok')}catch(e){}
+let S=null,draft=null,stats=null;
+function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove('on'),3200)}
+
+async function rpc(fn,args){
+  const r=await fetch(`${C.url}/rest/v1/rpc/${fn}`,{method:'POST',headers:{...H(),'Content-Type':'application/json'},body:JSON.stringify(args||{})});
+  const j=await r.json().catch(()=>null);
+  if(!r.ok){const m=j&&j.message||'서버 오류';if(/로그인/.test(m))logout(true);throw new Error(m)}
+  return j;
+}
+async function upload(path,blob){
+  const r=await fetch(`${C.url}/storage/v1/object/punch/${path}`,{method:'POST',headers:{...H(),'Content-Type':'image/jpeg','x-upsert':'false'},body:blob});
+  if(!r.ok)throw new Error('사진 업로드 실패');
+}
+function logout(silent){if(tok&&!silent)rpc('w_logout',{p_token:tok}).catch(()=>{});tok=null;S=null;try{localStorage.removeItem('gs_tok')}catch(e){};$('#who').textContent='';loginView();}
+
+/* 로그인 */
+async function loginView(){
+  app.innerHTML='<p class="meta">불러오는 중…</p>';
+  let ws=[];try{ws=await rpc('w_workers')}catch(e){app.innerHTML=`<p class="err">${esc(e.message)}</p>`;return}
+  app.innerHTML=`<div class="hello"><h1>근무 보고</h1><p class="meta">이름을 고르고 관리자에게 받은 PIN을 입력하세요.</p></div>
+  <form class="card" id="lf"><label>이름<select name="w" required><option value="">선택</option>${ws.map(w=>`<option value="${esc(w.id)}">${esc(w.name)}</option>`).join('')}</select></label>
+  <label>PIN<input name="pin" type="password" inputmode="numeric" autocomplete="current-password" pattern="[0-9]{4,8}" required></label>
+  <p class="err" id="lerr"></p><button class="p">로그인</button></form>`;
+  $('#lf').onsubmit=async e=>{e.preventDefault();const f=e.target,b=f.querySelector('button');b.disabled=true;$('#lerr').textContent='';
+    try{const r=await rpc('w_login',{p_worker:f.w.value,p_pin:f.pin.value});if(r.error)throw new Error(r.error);
+      tok=r.token;try{localStorage.setItem('gs_tok',tok)}catch(e){};await load()}catch(er){$('#lerr').textContent=er.message;b.disabled=false}};
+}
+
+/* 오늘 */
+async function load(){
+  try{[S,stats]=await Promise.all([rpc('w_today',{p_token:tok}),rpc('w_stats',{p_token:tok})])}catch(e){if(tok)app.innerHTML=`<p class="err">${esc(e.message)}</p>`;return}
+  $('#who').innerHTML=`${esc(S.worker.name)}님 <button class="q" id="lo">로그아웃</button>`;$('#lo').onclick=()=>logout();
+  const r=S.report;draft={sales:r?.sales??'',cnt:r?.cnt??'',items:(r?.order_items||[]).map(x=>({...x})),none:!!r?.order_none,memo:r?.memo||''};
+  if(!draft.items.length&&!draft.none)draft.items=[];
+  render();
+}
+const ph=id=>S.pharmacies.find(p=>p.id===id);
+function render(){
+  const r=S.report,sch=S.schedule,planned=sch[0]?.pharmacy_id||'';
+  const cur=r?.pharmacy_id||($('#phs')?.value)||planned;
+  const off=cur&&!sch.some(s=>s.pharmacy_id===cur);
+  const done=r&&r.clock_in&&r.clock_out&&r.memo&&(r.order_none||(r.order_items||[]).length);
+  app.innerHTML=`<div class="hello"><h1>${dlab(S.date)} 오늘 근무</h1>
+   <p class="meta">${sch.length?'오늘 일정: '+sch.map(s=>esc(ph(s.pharmacy_id)?.name||'')+' '+esc(s.start||'')+'–'+esc(s.end||'')).join(', '):'오늘 잡힌 일정이 없어요. 근무하셨다면 근무지를 고르고 출근하세요.'}</p></div>
+  <section class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><h2>출퇴근</h2>${off?'<span class="pill w">일정 외 근무</span>':cur?'<span class="pill">일정대로</span>':''}</div>
+   <label>근무지<select id="phs" ${r?'disabled':''}><option value="">근무지 선택</option>${S.pharmacies.map(p=>`<option value="${esc(p.id)}" ${p.id===cur?'selected':''}>${esc(p.name)}${p.store?' · '+esc(p.store):''}${p.id===planned?' (오늘 일정)':''}</option>`).join('')}</select></label>
+   <div class="row">${pun('in','출근')}${pun('out','퇴근')}</div>
+   <p class="meta">시각은 서버 시각으로 기록되고 고칠 수 없어요. 사진은 앱 카메라로 바로 찍은 것만 받습니다.</p></section>
+  ${r?reportForm(done):''}
+  ${statsView()}`;
+  $('#phs').onchange=()=>render();
+  app.querySelectorAll('[data-punch]').forEach(b=>b.onclick=()=>punch(b.dataset.punch));
+  if(r)bindForm();
+}
+function pun(k,lab){
+  const r=S.report||{},t=r['clock_'+k],th=r['clock_'+k+'_thumb'];
+  if(t)return `<div class="pun"><span class="meta">${lab}</span><span class="tm">${hm(t)}</span>${th?`<img class="thumb" src="${esc(th)}" alt="${lab} 사진">`:''}<span class="meta">${geo(r,k)}</span></div>`;
+  const dis=k==='out'&&!r.clock_in;
+  return `<div class="pun"><span class="meta">${lab}</span><button class="p" data-punch="${k}" ${dis?'disabled':''}>${lab} 사진 찍기</button>${dis?'<span class="meta">출근 먼저</span>':''}</div>`;
+}
+function dist(a,b){const R=6371e3,q=x=>x*Math.PI/180,dl=q(b.lat-a.lat),dn=q(b.lng-a.lng);const h=Math.sin(dl/2)**2+Math.cos(q(a.lat))*Math.cos(q(b.lat))*Math.sin(dn/2)**2;return 2*R*Math.asin(Math.sqrt(h))}
+function geo(r,k){const la=r['clock_'+k+'_lat'],ln=r['clock_'+k+'_lng'];if(la==null)return '위치 없음';const p=ph(r.pharmacy_id);
+  if(p&&p.lat!=null){const d=dist({lat:p.lat,lng:p.lng},{lat:la,lng:ln});return `매장에서 ${d<1000?Math.round(d)+'m':(d/1000).toFixed(1)+'km'}`}return '위치 기록됨'}
+
+/* 카메라 */
+let stream=null,camTick=null;
+function openCam(){return new Promise(async(res,rej)=>{
+  if(!navigator.mediaDevices?.getUserMedia)return rej(new Error('이 브라우저에서는 카메라를 쓸 수 없어요. 크롬이나 사파리로 열어 주세요.'));
+  try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1600}},audio:false})}catch(e){return rej(new Error('카메라 권한을 허용해 주세요.'))}
+  const v=$('#vid');v.srcObject=stream;await v.play().catch(()=>{});$('#cam').classList.add('on');
+  const tick=()=>$('#camT').textContent=new Date().toLocaleTimeString('ko-KR',{hour12:false});tick();camTick=setInterval(tick,1000);
+  const close=()=>{clearInterval(camTick);$('#cam').classList.remove('on');stream.getTracks().forEach(t=>t.stop());stream=null};
+  $('#camX').onclick=()=>{close();rej(null)};
+  $('#shut').onclick=()=>{const w=v.videoWidth,h=v.videoHeight;if(!w){return}
+    const big=shrink(v,w,h,1280,.8),sm=shrink(v,w,h,240,.6);close();res({big,sm})};
+})}
+function shrink(v,w,h,max,q){const s=Math.min(1,max/Math.max(w,h)),c=document.createElement('canvas');c.width=Math.round(w*s);c.height=Math.round(h*s);c.getContext('2d').drawImage(v,0,0,c.width,c.height);return {canvas:c,url:c.toDataURL('image/jpeg',q)}}
+const toBlob=c=>new Promise(r=>c.toBlob(r,'image/jpeg',.8));
+const getPos=()=>new Promise(res=>{if(!navigator.geolocation)return res(null);navigator.geolocation.getCurrentPosition(p=>res({lat:p.coords.latitude,lng:p.coords.longitude,acc:p.coords.accuracy}),()=>res(null),{enableHighAccuracy:true,timeout:10000,maximumAge:0})});
+async function punch(k){
+  const pid=S.report?.pharmacy_id||$('#phs').value;if(!pid){toast('근무지를 먼저 골라 주세요');$('#phs').focus();return}
+  const posP=getPos();let shot;
+  try{shot=await openCam()}catch(e){if(e)toast(e.message);return}
+  toast('기록 중…');
+  try{const pos=await posP;const path=`${S.worker.id}/${S.date}/${k}-${crypto.randomUUID()}.jpg`;
+    await upload(path,await toBlob(shot.big.canvas));
+    S.report=await rpc('w_punch',{p_token:tok,p_kind:k,p_pharmacy:pid,p_photo:path,p_thumb:shot.sm.url,p_lat:pos?.lat??null,p_lng:pos?.lng??null,p_acc:pos?.acc??null});
+    if(k==='in'&&!draft)draft={sales:'',cnt:'',items:[],none:false,memo:''};
+    stats=await rpc('w_stats',{p_token:tok}).catch(()=>stats);
+    toast(`${k==='in'?'출근':'퇴근'} ${hm(S.report['clock_'+k])} 기록${pos?'':' · 위치를 받지 못했어요'}`);render();
+  }catch(e){toast(e.message)}
+}
+
+/* 일일 보고 */
+function reportForm(done){
+  const tot=draft.items.reduce((a,x)=>a+(+x.qty||0)*(+x.price||0),0);
+  return `<section class="card" id="rf"><div style="display:flex;justify-content:space-between;align-items:center"><h2>일일 보고</h2><span class="pill ${done?'':'w'}">${done?'보고 완료':'보고 미완료'}</span></div>
+  <p class="meta">퇴근 전이든 후든 오늘 안에만 입력하면 돼요. 오늘이 지나면 수정할 수 없어요.</p>
+  <div class="row"><label>현장 판매 매출(원)<input id="sales" inputmode="numeric" value="${esc(draft.sales)}"></label><label>판매 건수<input id="cnt" inputmode="numeric" value="${esc(draft.cnt)}"></label></div>
+  <div style="display:grid;gap:8px"><span style="font-size:13px;color:var(--mut)">발주(재주문)<span class="req">필수</span></span>
+   <div class="seg"><button type="button" id="oi" class="${!draft.none?'on':''}">품목 입력</button><button type="button" id="on" class="${draft.none?'on':''}">발주 없음</button></div>
+   ${draft.none?'<p class="meta">오늘 발주는 없는 것으로 보고합니다.</p>':`<div class="list">${draft.items.map((x,i)=>`<div class="orow" data-i="${i}"><input class="nm" data-k="name" placeholder="품목명" value="${esc(x.name)}"><input data-k="qty" inputmode="numeric" placeholder="수량" value="${esc(x.qty)}"><input data-k="price" inputmode="numeric" placeholder="단가" value="${esc(x.price)}"><button type="button" class="q" data-del="${i}" aria-label="삭제">삭제</button><span class="amt" style="grid-column:1/-1">${won((+x.qty||0)*(+x.price||0))}원</span></div>`).join('')}
+    <button type="button" id="add">+ 품목 추가</button><div class="tot"><span>발주 합계</span><span id="tot">${won(tot)}원</span></div></div>`}</div>
+  <label><span>근무 특이사항<span class="req">필수</span></span><textarea id="memo" placeholder="예: 시식 반응 좋음, 오후 재고 소진, 약사님 추가 발주 요청">${esc(draft.memo)}</textarea></label>
+  <p class="err" id="ferr"></p><button class="p" id="save">보고 저장</button></section>`;
+}
+const num=v=>String(v).replace(/[^\d]/g,'');
+function bindForm(){
+  const f=$('#rf');
+  f.querySelector('#sales').oninput=e=>{draft.sales=num(e.target.value)};f.querySelector('#cnt').oninput=e=>{draft.cnt=num(e.target.value)};
+  f.querySelector('#memo').oninput=e=>{draft.memo=e.target.value};
+  $('#oi').onclick=()=>{draft.none=false;if(!draft.items.length)draft.items.push({name:'',qty:'',price:''});render()};
+  $('#on').onclick=()=>{if(draft.items.some(x=>x.name||x.qty||x.price)&&!draft._ok){draft._ok=1;toast('발주 없음을 고르면 입력한 품목이 지워져요. 한 번 더 누르세요');return}draft.none=true;draft.items=[];draft._ok=0;render()};
+  f.querySelectorAll('.orow input').forEach(inp=>inp.oninput=()=>{const i=+inp.closest('.orow').dataset.i,k=inp.dataset.k;draft.items[i][k]=k==='name'?inp.value:num(inp.value);
+    const x=draft.items[i];inp.closest('.orow').querySelector('.amt').textContent=won((+x.qty||0)*(+x.price||0))+'원';
+    $('#tot').textContent=won(draft.items.reduce((a,x)=>a+(+x.qty||0)*(+x.price||0),0))+'원'});
+  f.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{draft.items.splice(+b.dataset.del,1);render()});
+  const add=$('#add');if(add)add.onclick=()=>{draft.items.push({name:'',qty:'',price:''});render();const l=f.ownerDocument.querySelectorAll('.orow .nm');l[l.length-1]?.focus()};
+  $('#save').onclick=save;
+}
+async function save(){
+  const e=$('#ferr');e.textContent='';
+  const items=draft.items.filter(x=>x.name||x.qty||x.price);
+  if(items.some(x=>!x.name.trim()||!(+x.qty>0)||x.price===''))return e.textContent='발주 품목은 품목명·수량·단가를 모두 입력해 주세요.';
+  if(!draft.none&&!items.length)return e.textContent='발주 품목을 입력하거나 "발주 없음"을 골라 주세요.';
+  if(!draft.memo.trim())return e.textContent='근무 특이사항을 입력해 주세요.';
+  const b=$('#save');b.disabled=true;
+  try{S.report=await rpc('w_save',{p_token:tok,p_sales:draft.sales===''?null:+draft.sales,p_cnt:draft.cnt===''?null:+draft.cnt,p_items:items.map(x=>({name:x.name,qty:+x.qty,price:+x.price})),p_none:draft.none,p_memo:draft.memo});
+    draft.items=items;toast(S.report.clock_out?'보고를 저장했어요':'저장했어요. 퇴근 사진도 잊지 마세요');stats=await rpc('w_stats',{p_token:tok}).catch(()=>stats);render()}
+  catch(er){e.textContent=er.message;b.disabled=false}
+}
+
+/* 내 실적 */
+function statsView(){
+  if(!stats)return '';const m=stats.month,p=stats.prev;
+  const ch=(a,b)=>b?` <span class="meta">지난달 ${man(b)}</span>`:'';
+  return `<section class="card"><h2>이번 달 내 실적</h2>
+  <div class="kp"><div>근무<b>${m.days}일</b><span class="meta">보고 완료 ${m.done}일</span></div><div>매출(원)<b>${man(m.sales)}</b>${ch(m.sales,p.sales)}</div>
+  <div>판매 건수<b>${won(m.cnt)}건</b><span class="meta">객단가 ${m.cnt?won(Math.round(m.sales/m.cnt)):'-'}원</span></div><div>발주(원)<b>${man(m.order)}</b></div></div>
+  ${stats.recent.length?`<h3>최근 보고</h3><div class="list">${stats.recent.map(x=>`<div class="it"><b>${dlab(x.date)} ${esc(x.pharmacy||'')} ${x.off?'<span class="pill w">일정 외</span>':''}</b>
+   <span class="meta">출근 ${hm(x.clock_in)||'-'} · 퇴근 ${hm(x.clock_out)||'-'} · 매출 ${won(x.sales)}원 · ${x.cnt??0}건 · 발주 ${x.order_none?'없음':won(x.order)+'원'}</span></div>`).join('')}</div>`:''}</section>`;
+}
+
+if(!C.url){app.innerHTML='<p class="err">설정이 아직 연결되지 않았어요.</p>'}
+else if(tok)load();else loginView();
+}
+</script>
+</body>
+</html>
