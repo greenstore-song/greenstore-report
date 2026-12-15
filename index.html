@@ -37,6 +37,10 @@ button:disabled{opacity:.45;cursor:default}
 .req{color:var(--red);font-weight:800;font-size:12px;margin-left:4px}
 .orow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1fr) auto;gap:6px;align-items:center}
 .orow .nm{grid-column:1/-1}
+.sale{border:1.5px solid var(--line);border-radius:12px;padding:10px;display:grid;gap:8px}
+.sl{display:grid;gap:6px;padding-bottom:8px;border-bottom:1px dashed var(--line)}
+.slr{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr) auto auto;gap:6px;align-items:end}
+.slr .amt{padding-bottom:12px}
 .amt{text-align:right;font-variant-numeric:tabular-nums;font-size:14px;color:var(--mut)}
 .tot{display:flex;justify-content:space-between;font-weight:800}
 .seg{display:grid;grid-template-columns:1fr 1fr;gap:8px}
@@ -107,7 +111,7 @@ async function loginView(){
 async function load(){
   try{[S,stats]=await Promise.all([rpc('w_today',{p_token:tok}),rpc('w_stats',{p_token:tok})])}catch(e){if(tok)app.innerHTML=`<p class="err">${esc(e.message)}</p>`;return}
   $('#who').innerHTML=`${esc(S.worker.name)}님 <button class="q" id="lo">로그아웃</button>`;$('#lo').onclick=()=>logout();
-  const r=S.report;draft={sales:r?.sales??'',cnt:r?.cnt??'',items:(r?.order_items||[]).map(x=>({...x})),none:!!r?.order_none,memo:r?.memo||''};
+  const r=S.report;draft={sales:(r?.sales_items||[]).map(s=>({lines:s.lines.map(l=>({product_id:l.product_id||'',name:l.name,qty:l.qty,price:l.price,custom:!l.product_id}))})),items:(r?.order_items||[]).map(x=>({...x})),none:!!r?.order_none,memo:r?.memo||''};
   if(!draft.items.length&&!draft.none)draft.items=[];
   render();
 }
@@ -124,7 +128,7 @@ function render(){
    <div class="row">${pun('in','출근')}${pun('out','퇴근')}</div>
    <p class="meta">시각은 서버 시각으로 기록되고 고칠 수 없어요. 사진은 앱 카메라로 바로 찍은 것만 받습니다.</p></section>
   ${r?reportForm(done):''}
-  ${statsView()}`;
+  ${statsView()}<datalist id="plist">${S.products.map(p=>`<option value="${esc(p.name)}">`).join('')}</datalist>`;
   $('#phs').onchange=()=>render();
   app.querySelectorAll('[data-punch]').forEach(b=>b.onclick=()=>punch(b.dataset.punch));
   if(r)bindForm();
@@ -172,21 +176,38 @@ async function punch(k){
   try{const pos=await posP;const path=`${S.worker.id}/${S.date}/${k}-${crypto.randomUUID()}.jpg`;
     await upload(path,await toBlob(shot.big.canvas));
     S.report=await rpc('w_punch',{p_token:tok,p_kind:k,p_pharmacy:pid,p_photo:path,p_thumb:shot.sm.url,p_lat:pos?.lat??null,p_lng:pos?.lng??null,p_acc:pos?.acc??null});
-    if(k==='in'&&!draft)draft={sales:'',cnt:'',items:[],none:false,memo:''};
+    if(k==='in'&&!draft)draft={sales:[],items:[],none:false,memo:''};
     stats=await rpc('w_stats',{p_token:tok}).catch(()=>stats);
     toast(`${k==='in'?'출근':'퇴근'} ${hm(S.report['clock_'+k])} 기록${flagText(k,S.report['clock_'+k])}${pos?'':' · 위치를 받지 못했어요'}`);render();
   }catch(e){toast(e.message)}
 }
 
 /* 일일 보고 */
+const lamt=l=>(+l.qty||0)*(+l.price||0);
+const samt=s=>s.lines.reduce((a,l)=>a+lamt(l),0);
+function lineRow(l,si,li){
+  const opts=S.products.map(p=>`<option value="${esc(p.id)}" ${p.id===l.product_id?'selected':''}>${esc(p.name)}${p.price!=null?' · '+won(p.price)+'원':''}</option>`).join('');
+  return `<div class="sl" data-s="${si}" data-l="${li}">
+   <select data-k="pick" aria-label="품목"><option value="">품목 선택</option>${opts}<option value="__c" ${l.custom?'selected':''}>직접 입력 (목록에 없음)</option></select>
+   ${l.custom?`<input class="nm" data-k="name" placeholder="제품명 직접 입력" value="${esc(l.name)}">`:''}
+   <div class="slr"><label>수량<input data-k="qty" inputmode="numeric" value="${esc(l.qty)}"></label><label>단가(원)<input data-k="price" inputmode="numeric" value="${esc(l.price)}"></label>
+   <span class="amt">${won(lamt(l))}원</span><button type="button" class="q" data-dl="${si}.${li}" aria-label="품목 삭제">삭제</button></div></div>`}
+function salesBlock(){
+  const tot=draft.sales.reduce((a,s)=>a+samt(s),0);
+  return `<div style="display:grid;gap:10px"><div class="tot"><span>판매 내역</span><span id="stot">${draft.sales.length}건 · ${won(tot)}원</span></div>
+  ${draft.sales.map((s,si)=>`<div class="sale"><div class="tot"><span>${si+1}번째 판매</span><span class="samt">${won(samt(s))}원</span></div>
+    ${s.lines.map((l,li)=>lineRow(l,si,li)).join('')}
+    <div style="display:flex;justify-content:space-between;gap:8px"><button type="button" class="q" data-al="${si}">+ 품목 추가</button><button type="button" class="q" data-ds="${si}" style="color:var(--red)">이 판매 삭제</button></div></div>`).join('')}
+  <button type="button" id="addSale">+ 판매 건 추가</button>
+  ${draft.sales.length?'':'<p class="meta">손님 한 명(한 번 결제)이 한 건이에요. 판매가 없었다면 비워 두세요.</p>'}</div>`}
 function reportForm(done){
   const tot=draft.items.reduce((a,x)=>a+(+x.qty||0)*(+x.price||0),0);
   return `<section class="card" id="rf"><div style="display:flex;justify-content:space-between;align-items:center"><h2>일일 보고</h2><span class="pill ${done?'':'w'}">${done?'보고 완료':'보고 미완료'}</span></div>
   <p class="meta">퇴근 전이든 후든 오늘 안에만 입력하면 돼요. 오늘이 지나면 수정할 수 없어요.</p>
-  <div class="row"><label>현장 판매 매출(원)<input id="sales" inputmode="numeric" value="${esc(draft.sales)}"></label><label>판매 건수<input id="cnt" inputmode="numeric" value="${esc(draft.cnt)}"></label></div>
+  ${salesBlock()}
   <div style="display:grid;gap:8px"><span style="font-size:13px;color:var(--mut)">발주(재주문)<span class="req">필수</span></span>
    <div class="seg"><button type="button" id="oi" class="${!draft.none?'on':''}">품목 입력</button><button type="button" id="on" class="${draft.none?'on':''}">발주 없음</button></div>
-   ${draft.none?'<p class="meta">오늘 발주는 없는 것으로 보고합니다.</p>':`<div class="list">${draft.items.map((x,i)=>`<div class="orow" data-i="${i}"><input class="nm" data-k="name" placeholder="품목명" value="${esc(x.name)}"><input data-k="qty" inputmode="numeric" placeholder="수량" value="${esc(x.qty)}"><input data-k="price" inputmode="numeric" placeholder="단가" value="${esc(x.price)}"><button type="button" class="q" data-del="${i}" aria-label="삭제">삭제</button><span class="amt" style="grid-column:1/-1">${won((+x.qty||0)*(+x.price||0))}원</span></div>`).join('')}
+   ${draft.none?'<p class="meta">오늘 발주는 없는 것으로 보고합니다.</p>':`<div class="list">${draft.items.map((x,i)=>`<div class="orow" data-i="${i}"><input class="nm" data-k="name" list="plist" placeholder="품목명" value="${esc(x.name)}"><input data-k="qty" inputmode="numeric" placeholder="수량" value="${esc(x.qty)}"><input data-k="price" inputmode="numeric" placeholder="단가" value="${esc(x.price)}"><button type="button" class="q" data-del="${i}" aria-label="삭제">삭제</button><span class="amt" style="grid-column:1/-1">${won((+x.qty||0)*(+x.price||0))}원</span></div>`).join('')}
     <button type="button" id="add">+ 품목 추가</button><div class="tot"><span>발주 합계</span><span id="tot">${won(tot)}원</span></div></div>`}</div>
   <label><span>근무 특이사항<span class="req">필수</span></span><textarea id="memo" placeholder="예: 시식 반응 좋음, 오후 재고 소진, 약사님 추가 발주 요청">${esc(draft.memo)}</textarea></label>
   <p class="err" id="ferr"></p><button class="p" id="save">보고 저장</button></section>`;
@@ -194,7 +215,16 @@ function reportForm(done){
 const num=v=>String(v).replace(/[^\d]/g,'');
 function bindForm(){
   const f=$('#rf');
-  f.querySelector('#sales').oninput=e=>{draft.sales=num(e.target.value)};f.querySelector('#cnt').oninput=e=>{draft.cnt=num(e.target.value)};
+  const sTot=()=>{$('#stot').textContent=`${draft.sales.length}건 · ${won(draft.sales.reduce((a,s)=>a+samt(s),0))}원`};
+  f.querySelectorAll('.sl').forEach(row=>{const l=draft.sales[+row.dataset.s].lines[+row.dataset.l];
+    row.querySelector('[data-k=pick]').onchange=e=>{const v=e.target.value;if(v==='__c'){l.custom=true;l.product_id='';l.name=''}else{const p=S.products.find(x=>x.id===v);l.custom=false;l.product_id=v;l.name=p?p.name:'';if(p&&p.price!=null)l.price=p.price}
+      if(!l.qty)l.qty=1;render();const n=document.querySelector(`.sl[data-s="${row.dataset.s}"][data-l="${row.dataset.l}"] ${v==='__c'?'.nm':'[data-k=qty]'}`);n&&n.focus()};
+    row.querySelectorAll('input').forEach(inp=>inp.oninput=()=>{const k=inp.dataset.k;l[k]=k==='name'?inp.value:num(inp.value);
+      row.querySelector('.amt').textContent=won(lamt(l))+'원';row.closest('.sale').querySelector('.samt').textContent=won(samt(draft.sales[+row.dataset.s]))+'원';sTot()})});
+  f.querySelectorAll('[data-dl]').forEach(b=>b.onclick=()=>{const [si,li]=b.dataset.dl.split('.').map(Number);draft.sales[si].lines.splice(li,1);if(!draft.sales[si].lines.length)draft.sales.splice(si,1);render()});
+  f.querySelectorAll('[data-al]').forEach(b=>b.onclick=()=>{draft.sales[+b.dataset.al].lines.push({product_id:'',name:'',qty:1,price:'',custom:false});render()});
+  f.querySelectorAll('[data-ds]').forEach(b=>b.onclick=()=>{draft.sales.splice(+b.dataset.ds,1);render()});
+  $('#addSale').onclick=()=>{draft.sales.push({lines:[{product_id:'',name:'',qty:1,price:'',custom:false}]});render();const s=document.querySelectorAll('.sale');s[s.length-1]?.querySelector('select')?.focus()};
   f.querySelector('#memo').oninput=e=>{draft.memo=e.target.value};
   $('#oi').onclick=()=>{draft.none=false;if(!draft.items.length)draft.items.push({name:'',qty:'',price:''});render()};
   $('#on').onclick=()=>{if(draft.items.some(x=>x.name||x.qty||x.price)&&!draft._ok){draft._ok=1;toast('발주 없음을 고르면 입력한 품목이 지워져요. 한 번 더 누르세요');return}draft.none=true;draft.items=[];draft._ok=0;render()};
@@ -208,11 +238,15 @@ function bindForm(){
 async function save(){
   const e=$('#ferr');e.textContent='';
   const items=draft.items.filter(x=>x.name||x.qty||x.price);
+  for(const [si,s] of draft.sales.entries())for(const l of s.lines){
+    if(!l.custom&&!l.product_id)return e.textContent=`${si+1}번째 판매에서 품목을 골라 주세요.`;
+    if(l.custom&&!String(l.name).trim())return e.textContent=`${si+1}번째 판매에서 직접 입력한 제품명을 적어 주세요.`;
+    if(!(+l.qty>0)||l.price==='')return e.textContent=`${si+1}번째 판매의 수량과 단가를 확인해 주세요.`}
   if(items.some(x=>!x.name.trim()||!(+x.qty>0)||x.price===''))return e.textContent='발주 품목은 품목명·수량·단가를 모두 입력해 주세요.';
   if(!draft.none&&!items.length)return e.textContent='발주 품목을 입력하거나 "발주 없음"을 골라 주세요.';
   if(!draft.memo.trim())return e.textContent='근무 특이사항을 입력해 주세요.';
   const b=$('#save');b.disabled=true;
-  try{S.report=await rpc('w_save',{p_token:tok,p_sales:draft.sales===''?null:+draft.sales,p_cnt:draft.cnt===''?null:+draft.cnt,p_items:items.map(x=>({name:x.name,qty:+x.qty,price:+x.price})),p_none:draft.none,p_memo:draft.memo});
+  try{S.report=await rpc('w_save',{p_token:tok,p_sales:draft.sales.map(s=>({lines:s.lines.map(l=>({product_id:l.custom?null:l.product_id,name:l.name,qty:+l.qty,price:+l.price}))})),p_items:items.map(x=>({name:x.name,qty:+x.qty,price:+x.price})),p_none:draft.none,p_memo:draft.memo});
     draft.items=items;toast(S.report.clock_out?'보고를 저장했어요':'저장했어요. 퇴근 사진도 잊지 마세요');stats=await rpc('w_stats',{p_token:tok}).catch(()=>stats);render()}
   catch(er){e.textContent=er.message;b.disabled=false}
 }
@@ -224,6 +258,7 @@ function statsView(){
   return `<section class="card"><h2>이번 달 내 실적</h2>
   <div class="kp"><div>근무<b>${m.days}일</b><span class="meta">보고 완료 ${m.done}일</span></div><div>매출(원)<b>${man(m.sales)}</b>${ch(m.sales,p.sales)}</div>
   <div>판매 건수<b>${won(m.cnt)}건</b><span class="meta">객단가 ${m.cnt?won(Math.round(m.sales/m.cnt)):'-'}원</span></div><div>발주(원)<b>${man(m.order)}</b></div></div>
+  ${(stats.top||[]).length?`<h3>이번 달 많이 판 품목</h3><div class="list">${stats.top.map(x=>`<div class="it" style="display:flex;justify-content:space-between;gap:8px"><b>${esc(x.name)}</b><span class="meta">${won(x.qty)}개 · ${won(x.amt)}원</span></div>`).join('')}</div>`:''}
   ${stats.recent.length?`<h3>최근 보고</h3><div class="list">${stats.recent.map(x=>`<div class="it"><b>${dlab(x.date)} ${esc(x.pharmacy||'')} ${x.off?'<span class="pill w">일정 외</span>':''}</b>
    <span class="meta">출근 ${hm(x.clock_in)||'-'} · 퇴근 ${hm(x.clock_out)||'-'} · 매출 ${won(x.sales)}원 · ${x.cnt??0}건 · 발주 ${x.order_none?'없음':won(x.order)+'원'}</span></div>`).join('')}</div>`:''}</section>`;
 }
