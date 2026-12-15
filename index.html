@@ -131,10 +131,20 @@ function render(){
 }
 function pun(k,lab){
   const r=S.report||{},t=r['clock_'+k],th=r['clock_'+k+'_thumb'];
-  if(t)return `<div class="pun"><span class="meta">${lab}</span><span class="tm">${hm(t)}</span>${th?`<img class="thumb" src="${esc(th)}" alt="${lab} 사진">`:''}<span class="meta">${geo(r,k)}</span></div>`;
+  if(t)return `<div class="pun"><span class="meta">${lab}</span><span class="tm">${hm(t)}</span>${flag(k,t)}${th?`<img class="thumb" src="${esc(th)}" alt="${lab} 사진">`:''}<span class="meta">${geo(r,k)}</span></div>`;
   const dis=k==='out'&&!r.clock_in;
-  return `<div class="pun"><span class="meta">${lab}</span><button class="p" data-punch="${k}" ${dis?'disabled':''}>${lab} 사진 찍기</button>${dis?'<span class="meta">출근 먼저</span>':''}</div>`;
+  return `<div class="pun"><span class="meta">${lab}${plan2(k)}</span><button class="p" data-punch="${k}" ${dis?'disabled':''}>${lab} 사진 찍기</button>${dis?'<span class="meta">출근 먼저</span>':''}</div>`;
 }
+const dm=d=>d>=60?`${Math.floor(d/60)}시간${d%60?' '+d%60+'분':''}`:d+'분';
+const m2=t=>{const [a,b]=String(t).split(':').map(Number);return a*60+b};
+const kmin=t=>{const d=new Date(new Date(t).getTime()+9*36e5);return d.getUTCHours()*60+d.getUTCMinutes()};
+function plan2(k){const pid=(S.report&&S.report.pharmacy_id)||($('#phs')&&$('#phs').value);const p=S.schedule.find(s=>s.pharmacy_id===pid);return p?` · 예정 ${esc(k==='in'?p.start:p.end)}`:''}
+function plan(){const r=S.report;return r?S.schedule.find(s=>s.pharmacy_id===r.pharmacy_id):null}
+function flag(k,t){const p=plan();if(!p||!p.start||!p.end)return '';
+  const d=k==='in'?kmin(t)-m2(p.start):m2(p.end)-kmin(t);
+  if(d>0)return `<span class="pill r">${k==='in'?'지각':'조기 퇴근'} ${dm(d)}</span>`;
+  return `<span class="pill">${k==='in'?'정시 출근':'정시 퇴근'}</span>`}
+function flagText(k,t){const p=plan();if(!p)return '';const d=k==='in'?kmin(t)-m2(p.start):m2(p.end)-kmin(t);return d>0?` · ${k==='in'?'지각':'조기 퇴근'} ${dm(d)}`:''}
 function dist(a,b){const R=6371e3,q=x=>x*Math.PI/180,dl=q(b.lat-a.lat),dn=q(b.lng-a.lng);const h=Math.sin(dl/2)**2+Math.cos(q(a.lat))*Math.cos(q(b.lat))*Math.sin(dn/2)**2;return 2*R*Math.asin(Math.sqrt(h))}
 function geo(r,k){const la=r['clock_'+k+'_lat'],ln=r['clock_'+k+'_lng'];if(la==null)return '위치 없음';const p=ph(r.pharmacy_id);
   if(p&&p.lat!=null){const d=dist({lat:p.lat,lng:p.lng},{lat:la,lng:ln});return `매장에서 ${d<1000?Math.round(d)+'m':(d/1000).toFixed(1)+'km'}`}return '위치 기록됨'}
@@ -164,7 +174,7 @@ async function punch(k){
     S.report=await rpc('w_punch',{p_token:tok,p_kind:k,p_pharmacy:pid,p_photo:path,p_thumb:shot.sm.url,p_lat:pos?.lat??null,p_lng:pos?.lng??null,p_acc:pos?.acc??null});
     if(k==='in'&&!draft)draft={sales:'',cnt:'',items:[],none:false,memo:''};
     stats=await rpc('w_stats',{p_token:tok}).catch(()=>stats);
-    toast(`${k==='in'?'출근':'퇴근'} ${hm(S.report['clock_'+k])} 기록${pos?'':' · 위치를 받지 못했어요'}`);render();
+    toast(`${k==='in'?'출근':'퇴근'} ${hm(S.report['clock_'+k])} 기록${flagText(k,S.report['clock_'+k])}${pos?'':' · 위치를 받지 못했어요'}`);render();
   }catch(e){toast(e.message)}
 }
 
