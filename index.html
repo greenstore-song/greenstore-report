@@ -206,13 +206,14 @@ function reportForm(done){
   const tot=draft.items.reduce((a,x)=>a+lamt(x),0);
   return `<section class="card" id="rf"><div style="display:flex;justify-content:space-between;align-items:center"><h2>일일 보고</h2><span class="pill ${done?'':'w'}">${done?'보고 완료':'보고 미완료'}</span></div>
   <p class="meta">퇴근 전이든 후든 오늘 안에만 입력하면 돼요. 오늘이 지나면 수정할 수 없어요.</p>
+  ${(()=>{const r=S.report;if(done||!r)return '';const m=[!(r.order_none||(r.order_items||[]).length)&&'발주',!r.memo&&'근무 특이사항',!r.clock_out&&'퇴근 사진'].filter(Boolean);return m.length?`<p class="err" style="margin:0">보고 완료까지 남은 것: ${m.join(', ')}</p>`:''})()}
   ${salesBlock()}
   <div style="display:grid;gap:8px"><span style="font-size:13px;color:var(--mut)">발주(재주문)<span class="req">필수</span></span>
    <div class="seg"><button type="button" id="oi" class="${!draft.none?'on':''}">품목 입력</button><button type="button" id="on" class="${draft.none?'on':''}">발주 없음</button></div>
    ${draft.none?'<p class="meta">오늘 발주는 없는 것으로 보고합니다.</p>':`<div class="sale">${draft.items.map((x,i)=>lineRow(x,'o',i)).join('')}
     <button type="button" id="add">+ 품목 추가</button><div class="tot"><span>발주 합계</span><span id="tot">${won(tot)}원</span></div></div>`}</div>
   <label><span>근무 특이사항<span class="req">필수</span></span><textarea id="memo" placeholder="예: 시식 반응 좋음, 오후 재고 소진, 약사님 추가 발주 요청">${esc(draft.memo)}</textarea></label>
-  <p class="err" id="ferr"></p><button class="p" id="save">보고 저장</button></section>`;
+  <p class="err" id="ferr"></p><button class="p" id="save">저장</button><p class="meta" style="margin:0;text-align:center">판매 중간에도 언제든 저장할 수 있어요. 발주와 특이사항까지 넣어야 보고 완료가 돼요.</p></section>`;
 }
 const num=v=>String(v).replace(/[^\d]/g,'');
 function bindForm(){
@@ -242,11 +243,10 @@ async function save(){
     if(l.custom&&!String(l.name).trim())return e.textContent=`${si+1}번째 판매에서 직접 입력한 제품명을 적어 주세요.`;
     if(!(+l.qty>0)||l.price==='')return e.textContent=`${si+1}번째 판매의 수량과 단가를 확인해 주세요.`}
   if(items.some(x=>(x.custom&&!String(x.name).trim())||!(+x.qty>0)||x.price===''))return e.textContent='발주 품목은 품목·수량·단가를 모두 입력해 주세요.';
-  if(!draft.none&&!items.length)return e.textContent='발주 품목을 입력하거나 "발주 없음"을 골라 주세요.';
-  if(!draft.memo.trim())return e.textContent='근무 특이사항을 입력해 주세요.';
   const b=$('#save');b.disabled=true;
   try{S.report=await rpc('w_save',{p_token:tok,p_sales:draft.sales.map(s=>({lines:s.lines.map(l=>({product_id:l.custom?null:l.product_id,name:l.name,qty:+l.qty,price:+l.price}))})),p_items:items.map(l=>({product_id:l.custom?null:l.product_id,name:l.name,qty:+l.qty,price:+l.price})),p_none:draft.none,p_memo:draft.memo});
-    draft.items=items;toast(S.report.clock_out?'보고를 저장했어요':'저장했어요. 퇴근 사진도 잊지 마세요');stats=await rpc('w_stats',{p_token:tok}).catch(()=>stats);render()}
+    draft.items=items;const miss=[!draft.none&&!items.length&&'발주(품목 또는 발주 없음)',!draft.memo.trim()&&'근무 특이사항',!S.report.clock_out&&'퇴근 사진'].filter(Boolean);
+    toast(miss.length?`저장했어요. 오늘 안에 남은 것: ${miss.join(', ')}`:'보고를 모두 마쳤어요');stats=await rpc('w_stats',{p_token:tok}).catch(()=>stats);render()}
   catch(er){e.textContent=er.message;b.disabled=false}
 }
 
