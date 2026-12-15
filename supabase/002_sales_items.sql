@@ -1,7 +1,10 @@
 -- 002: 판매 품목별 입력 (건별로 품목·수량·단가·금액)
 create table if not exists products (
-  id text primary key, name text not null, price numeric, active boolean not null default true, sort int
+  id text primary key, code text, name text not null, short_name text, price numeric, active boolean not null default true, sort int
 );
+alter table products add column if not exists code text;
+alter table products add column if not exists short_name text;
+alter table products add column if not exists cost numeric;  -- 사입가 (발주 기본 단가)
 alter table products enable row level security;
 alter table reports add column if not exists sales_items jsonb not null default '[]'::jsonb;
 
@@ -24,20 +27,20 @@ begin
                  from schedule s where s.worker_id=wid and s.date=d and not s.cancelled),'[]'::json),
     'pharmacies', coalesce((select json_agg(json_build_object('id',p.id,'name',p.name,'store',st.name,'lat',st.lat,'lng',st.lng) order by p.name)
                  from pharmacies p left join stores st on st.id=p.store_id where p.active),'[]'::json),
-    'products', coalesce((select json_agg(json_build_object('id',id,'name',name,'price',price) order by coalesce(sort,999999), name)
+    'products', coalesce((select json_agg(json_build_object('id',id,'code',code,'name',name,'short',coalesce(nullif(short_name,''),name),'price',price,'cost',cost) order by coalesce(sort,999999), coalesce(nullif(short_name,''),name))
                  from products where active),'[]'::json),
     'report', case when r.id is null then null else r_json(r) end);
 end $$;
 
 -- 판매 줄 하나 검사·정리
 create or replace function clean_line(it jsonb) returns jsonb language plpgsql stable set search_path=public, extensions as $$
-declare pid text := nullif(it->>'product_id',''); nm text := trim(coalesce(it->>'name','')); q numeric; pr numeric;
+declare pid text := nullif(it->>'product_id',''); nm text := trim(coalesce(it->>'name','')); cd text; q numeric; pr numeric;
 begin
   begin q := (it->>'qty')::numeric; pr := (it->>'price')::numeric; exception when others then raise exception '수량과 단가는 숫자로 입력해 주세요'; end;
   if pid is not null and not exists(select 1 from products where id=pid) then pid := null; end if;
-  if pid is not null then select name into nm from products where id=pid; end if;
+  if pid is not null then select name, code into nm, cd from products where id=pid; end if;
   if nm='' or q is null or q<=0 or pr is null or pr<0 then raise exception '품목명·수량·단가를 모두 입력해 주세요'; end if;
-  return jsonb_build_object('product_id',pid,'name',nm,'qty',q,'price',pr,'amt',q*pr,'custom',pid is null);
+  return jsonb_build_object('product_id',pid,'code',cd,'name',nm,'qty',q,'price',pr,'amt',q*pr,'custom',pid is null);
 end $$;
 
 drop function if exists w_save(uuid,bigint,int,jsonb,boolean,text);
@@ -59,7 +62,7 @@ begin
     tot := tot + (select sum((x->>'amt')::numeric) from jsonb_array_elements(lines) x);
   end loop;
   for it in select * from jsonb_array_elements(coalesce(p_items,'[]'::jsonb)) loop
-    clean := clean || (clean_line(it) - 'custom' - 'product_id');
+    clean := clean || clean_line(it);
   end loop;
   if p_none and jsonb_array_length(clean)>0 then raise exception '발주 없음과 품목을 함께 넣을 수 없습니다'; end if;
   update reports set sales_items=v_sales, sales=tot, cnt=jsonb_array_length(v_sales), order_items=clean, order_none=coalesce(p_none,false),
@@ -79,8 +82,8 @@ begin
     'prev', (select json_build_object('days',count(*),'sales',coalesce(sum(sales),0),'cnt',coalesce(sum(cnt),0))
       from reports where worker_id=wid and date>=(m0 - interval '1 month')::date and date<m0),
     'top', coalesce((select json_agg(t) from (
-        select l->>'name' as name, sum((l->>'qty')::numeric) as qty, sum((l->>'amt')::numeric) as amt
-        from reports r, jsonb_array_elements(r.sales_items) s, jsonb_array_elements(s->'lines') l
+        select coalesce(p.short_name, l->>'name') as name, sum((l->>'qty')::numeric) as qty, sum((l->>'amt')::numeric) as amt
+        from reports r cross join jsonb_array_elements(r.sales_items) s cross join jsonb_array_elements(s->'lines') l left join products p on p.id=l->>'product_id'
         where r.worker_id=wid and r.date>=m0 group by 1 order by 3 desc limit 5) t),'[]'::json),
     'recent', coalesce((select json_agg(x order by x->>'date' desc) from (
         select json_build_object('date',r.date,'pharmacy',p.name,'clock_in',r.clock_in,'clock_out',r.clock_out,'sales',r.sales,'cnt',r.cnt,
