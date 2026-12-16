@@ -299,9 +299,35 @@ function reportForm(done){
    ${draft.none?'<p class="meta">오늘 발주는 없는 것으로 보고합니다.</p>':`<div class="sale">${draft.items.map((x,i)=>lineRow(x,'o',i)).join('')}
     <button type="button" id="add">+ 품목 추가</button><div class="tot"><span>발주 합계</span><span id="tot">${won(tot)}원</span></div></div>`}</div>
   <div class="blk k3"><div class="bhd"><span class="bno">3</span><label for="memo">근무 특이사항<span class="req">필수</span></label></div><textarea id="memo" placeholder="예: 시식 반응 좋음, 오후 재고 소진, 약사님 추가 발주 요청">${esc(draft.memo)}</textarea></div>
-  <p class="err" id="ferr"></p><button class="p" id="save">저장</button><p class="meta" style="margin:0;text-align:center">판매 중간에도 언제든 저장할 수 있어요. 발주와 특이사항까지 넣어야 보고 완료가 돼요.</p></section>`;
+  <p class="err" id="ferr"></p><button class="p" id="save">저장</button><p class="meta" style="margin:0;text-align:center">판매 중간에도 언제든 저장할 수 있어요. 발주와 특이사항까지 넣어야 보고 완료가 돼요.</p>
+  ${R()?'<button type="button" id="copyRep">보고 복사</button><p class="meta" style="margin:0;text-align:center">저장된 내용이 당일 보고 요약으로 복사돼요. 카톡방에 붙여 넣으세요.</p>':''}</section>`;
 }
 const num=v=>String(v).replace(/[^\d]/g,'');
+/* 보고 복사 */
+function repText(r,date){
+  const p=r.pharmacy_id?ph(r.pharmacy_id):null,place=p?p.name+(p.store?` (${p.store})`:''):(r.custom_place||'근무지 미입력');
+  const pn=l=>{const q=l.product_id&&S.products.find(x=>x.id===l.product_id);return q?(q.short||q.name):(l.name||'품목')};
+  const agg=ls=>{const m=new Map();for(const l of ls){const k=pn(l),o=m.get(k)||{q:0,a:0};o.q+=+l.qty||0;o.a+=lamt(l);m.set(k,o)}return [...m].sort((x,y)=>y[1].a-x[1].a)};
+  const sales=r.sales_items||[],cnt=sales.length,stot=sales.reduce((a,x)=>a+(x.lines||[]).reduce((b,l)=>b+lamt(l),0),0);
+  const items=r.order_items||[],otot=items.reduce((a,l)=>a+lamt(l),0);
+  const L=['[창고형 매장 홍보근무 당일 보고]',`■ 날짜: ${dlab(date)}`,`■ 근무지: ${place}`,`■ 근무자: ${S.worker.name}`,
+    `■ 출근 ${hm(r.clock_in)||'미기록'} / 퇴근 ${r.clock_out?hm(r.clock_out):'미기록'}`,''];
+  L.push(`① 판매: ${cnt}건 · ${won(stot)}원${cnt?` (객단가 ${won(Math.round(stot/cnt))}원)`:''}`);
+  if(cnt)agg(sales.flatMap(x=>x.lines||[])).forEach(([k,o])=>L.push(` - ${k} ${o.q}개 · ${won(o.a)}원`));else L.push(' - 판매 없음');
+  L.push('');
+  if(r.order_none)L.push('② 발주(재주문): 발주 없음');
+  else if(items.length){L.push(`② 발주(재주문): ${won(otot)}원`);agg(items).forEach(([k,o])=>L.push(` - ${k} ${o.q}개 · ${won(o.a)}원`))}
+  else L.push('② 발주(재주문): 미입력');
+  L.push('','③ 특이사항',r.memo?r.memo.trim():'미입력');
+  const miss=[!r.clock_out&&'퇴근 미기록',!(r.order_none||items.length)&&'발주 미입력',!r.memo&&'특이사항 미입력'].filter(Boolean);
+  if(miss.length)L.push('',`※ ${miss.join(' · ')}`);
+  return L.join('\n')}
+async function copyReport(){
+  const r=R();if(!r)return;
+  if(JSON.stringify(mkDraft(r))!==JSON.stringify(draft)){toast('바꾼 내용이 아직 저장되지 않았어요. 저장을 먼저 눌러 주세요.');return}
+  const t=repText(r,vw==='prev'?S.prev.date:S.date);
+  try{await navigator.clipboard.writeText(t)}catch(e){const a=document.createElement('textarea');a.value=t;a.style.position='fixed';a.style.opacity='0';document.body.appendChild(a);a.select();try{document.execCommand('copy')}catch(_){}a.remove()}
+  toast('보고를 복사했어요. 카톡방에 붙여 넣으세요.')}
 function bindForm(){
   const f=$('#rf');
   const sTot=()=>{$('#stot').textContent=`${draft.sales.length}건 · ${won(draft.sales.reduce((a,s)=>a+samt(s),0))}원`};
@@ -319,7 +345,7 @@ function bindForm(){
   $('#oi').onclick=()=>{draft.none=false;if(!draft.items.length)draft.items.push({product_id:'',name:'',qty:1,price:'',custom:false});render()};
   $('#on').onclick=()=>{if(draft.items.some(x=>x.product_id||x.name)&&!draft._ok){draft._ok=1;toast('발주 없음을 고르면 입력한 품목이 지워져요. 한 번 더 누르세요');return}draft.none=true;draft.items=[];draft._ok=0;render()};
   const add=$('#add');if(add)add.onclick=()=>{draft.items.push({product_id:'',name:'',qty:1,price:'',custom:false});render();const l=document.querySelectorAll('.sl[data-s="o"] select');l[l.length-1]?.focus()};
-  $('#save').onclick=save;
+  $('#save').onclick=save;const cb=$('#copyRep');if(cb)cb.onclick=copyReport;
 }
 async function save(){
   const e=$('#ferr');e.textContent='';
