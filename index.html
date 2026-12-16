@@ -103,16 +103,24 @@ function logout(silent){if(tok&&!silent)rpc('w_logout',{p_token:tok}).catch(()=>
 
 /* 로그인 */
 async function loginView(){
+  let key='';try{key=localStorage.getItem('gs_key')||''}catch(e){}
+  if(!key){app.innerHTML=`<div class="hello"><h1>근무 보고</h1></div><section class="card"><p>관리자에게 받은 <b>개인 링크</b>로 접속해 주세요.</p><p class="meta">개인 링크를 한 번 열면 이 기기에서는 다음부터 바로 로그인 화면이 열려요.</p></section>`;return}
   app.innerHTML='<p class="meta">불러오는 중…</p>';
-  let ws=[];try{ws=await rpc('w_workers')}catch(e){app.innerHTML=`<p class="err">${esc(e.message)}</p>`;return}
-  app.innerHTML=`<div class="hello"><h1>근무 보고</h1><p class="meta">이름을 고르고 관리자에게 받은 PIN을 입력하세요.</p></div>
-  <form class="card" id="lf"><label>이름<select name="w" required><option value="">선택</option>${ws.map(w=>`<option value="${esc(w.id)}">${esc(w.name)}</option>`).join('')}</select></label>
-  <label>PIN<input name="pin" type="password" inputmode="numeric" autocomplete="current-password" pattern="[0-9]{4,8}" required></label>
-  <p class="err" id="lerr"></p><button class="p">로그인</button></form>`;
+  let w=null;try{w=await rpc('w_who',{p_key:key})}catch(e){app.innerHTML=`<p class="err">${esc(e.message)}</p>`;return}
+  if(!w){try{localStorage.removeItem('gs_key')}catch(e){};app.innerHTML=`<div class="hello"><h1>근무 보고</h1></div><section class="card"><p class="err">링크가 만료되었거나 올바르지 않아요.</p><p class="meta">관리자에게 새 개인 링크를 받아 주세요.</p></section>`;return}
+  app.innerHTML=`<div class="hello"><h1>${esc(w.name)}님, 안녕하세요</h1><p class="meta">관리자에게 받은 PIN을 입력하세요.</p></div>
+  <form class="card" id="lf"><label>이름<input value="${esc(w.name)}" disabled></label>
+  <label>PIN<input name="pin" type="password" inputmode="numeric" autocomplete="current-password" pattern="[0-9]{4,8}" required autofocus></label>
+  <p class="err" id="lerr"></p><button class="p">로그인</button>
+  <p class="meta">본인이 아니면 이 화면을 닫고 관리자에게 알려 주세요.</p></form>`;
   $('#lf').onsubmit=async e=>{e.preventDefault();const f=e.target,b=f.querySelector('button');b.disabled=true;$('#lerr').textContent='';
-    try{const r=await rpc('w_login',{p_worker:f.w.value,p_pin:f.pin.value});if(r.error)throw new Error(r.error);
+    try{const r=await rpc('w_login_key',{p_key:key,p_pin:f.pin.value});if(r.error)throw new Error(r.error);
       tok=r.token;try{localStorage.setItem('gs_tok',tok)}catch(e){};await load()}catch(er){$('#lerr').textContent=er.message;b.disabled=false}};
 }
+/* 링크의 #k=… 를 이 기기에 기억. 다른 사람 링크면 기존 로그인은 끊음 */
+function takeKey(){const m=location.hash.match(/[#&]k=([\w-]{16,})/);if(!m)return false;let old='';try{old=localStorage.getItem('gs_key')||''}catch(e){}
+  if(old===m[1])return false;try{localStorage.setItem('gs_key',m[1]);localStorage.removeItem('gs_tok')}catch(e){};tok=null;S=null;return true}
+takeKey();addEventListener('hashchange',()=>{if(takeKey()){$('#who').textContent='';loginView()}});
 
 /* 오늘 */
 async function load(){
