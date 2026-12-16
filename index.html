@@ -46,21 +46,23 @@ button:disabled{opacity:.45;cursor:default}
 .tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;background:var(--line);padding:4px;border-radius:12px;margin:4px 0 12px}
 .tabs button{border:0;background:transparent;padding:8px 4px;border-radius:9px;font-weight:700;font-size:14px;color:inherit;min-height:0}
 .tabs button.on{background:var(--card);color:var(--g);box-shadow:0 1px 3px rgba(0,0,0,.12)}
-.bar{height:8px;background:var(--line);border-radius:4px;overflow:hidden;margin:4px 0 2px}.bar i{display:block;height:100%;background:var(--g);border-radius:4px}
+.sbar{height:8px;background:var(--line);border-radius:4px;overflow:hidden;margin:4px 0 2px}.sbar i{display:block;height:100%;background:var(--g);border-radius:4px}
 .bh{display:flex;justify-content:space-between;gap:8px;align-items:baseline}.bh>span{font-weight:800;white-space:nowrap}
 .mnav{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}.mnav button{width:44px;min-height:0;padding:6px}
 #stb h3{margin:14px 0 6px}.up{color:#1a7f37}.dn{color:#c0392b}.it.sel{border-color:var(--g);border-width:1.5px}
 .vd{display:block;font-size:12px;font-weight:600;opacity:.85}
 #vws button{min-height:56px;line-height:1.2}
+.btn{display:flex;align-items:center;justify-content:center;min-height:48px;border-radius:999px;font-weight:800;text-decoration:none}.btn.p{background:var(--g);color:var(--on);margin-bottom:8px}
+ol.steps{margin:4px 0 12px;padding-inline-start:1.3em;display:grid;gap:4px}summary{cursor:pointer;font-weight:700;padding:6px 0}
 .seg{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .seg button.on{background:var(--g);border-color:var(--g);color:var(--on)}
 .kp{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1px;background:var(--line);border:1.5px solid var(--line);border-radius:var(--r);overflow:hidden}
 .kp div{background:var(--card);padding:12px 14px}.kp b{display:block;font-size:24px;font-weight:800;color:var(--g)}
 .list{display:grid;gap:8px}.it{border:1px solid var(--line);border-radius:12px;padding:10px 12px;display:grid;gap:2px}
 .err{color:var(--red);font-size:14px}
-#cam{position:fixed;inset:0;background:#000;display:none;flex-direction:column;z-index:20}
+#cam{position:fixed;top:0;left:0;right:0;height:100vh;height:100dvh;background:#000;display:none;flex-direction:column;z-index:20}
 #cam.on{display:flex}#cam video{flex:1;width:100%;object-fit:cover;min-height:0}
-#cam .bar{display:flex;gap:10px;padding:14px;justify-content:center;background:#000}
+#cam .bar{display:flex;gap:10px;padding:14px 14px calc(22px + env(safe-area-inset-bottom));justify-content:center;background:#000;flex:none}
 #cam .clock{position:absolute;top:14px;left:0;right:0;text-align:center;color:#fff;font-weight:800;text-shadow:0 1px 4px #000}
 .shut{width:76px;height:76px;border-radius:50%;border:5px solid #fff;background:var(--g);padding:0}
 .toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:999px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:30;max-width:90vw}
@@ -127,10 +129,45 @@ function takeKey(){const m=location.hash.match(/[#&]k=([\w-]{16,})/);if(!m)retur
   if(old===m[1])return false;try{localStorage.setItem('gs_key',m[1]);localStorage.removeItem('gs_tok')}catch(e){};tok=null;S=null;return true}
 takeKey();addEventListener('hashchange',()=>{if(takeKey()){$('#who').textContent='';loginView()}});
 
+/* 카메라·위치 권한: 둘 다 허용해야 앱을 쓸 수 있음 */
+const UA=navigator.userAgent,isKakao=/KAKAOTALK/i.test(UA),isIOS=/iPhone|iPad|iPod/.test(UA)||(/Macintosh/.test(UA)&&navigator.maxTouchPoints>1),isSam=/SamsungBrowser/i.test(UA),isIOSChrome=isIOS&&/CriOS/.test(UA);
+let lastPos=null,permOK=false;
+async function camCheck(){if(!navigator.mediaDevices?.getUserMedia)return 'none';
+  try{const st=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}},audio:false});st.getTracks().forEach(t=>t.stop());return 'ok'}
+  catch(e){return e&&e.name==='NotFoundError'?'nocam':'denied'}}
+const geoCheck=()=>new Promise(res=>{if(!navigator.geolocation)return res('none');
+  navigator.geolocation.getCurrentPosition(p=>{lastPos={lat:p.coords.latitude,lng:p.coords.longitude,acc:p.coords.accuracy,t:Date.now()};res('ok')},e=>res(e.code===1?'denied':e.code===2?'off':'wait'),{enableHighAccuracy:false,timeout:20000,maximumAge:600000})});
+async function gate(){
+  app.innerHTML=`<div class="hello"><h1>카메라와 위치 확인 중</h1><p class="meta">허용을 묻는 창이 뜨면 <b>허용</b>을 눌러 주세요. 출퇴근 사진과 위치 기록에 꼭 필요해요.</p></div><section class="card"><p class="meta">확인 중…</p></section>`;
+  const [c,g]=await Promise.all([camCheck(),geoCheck()]);
+  if(c==='ok'&&(g==='ok'||g==='wait')){permOK=true;return true}
+  blockView(c,g);return false;
+}
+function blockView(c,g){
+  const it=(ok,lab,bad)=>`<div class="it" style="display:flex;justify-content:space-between;gap:8px"><b>${lab}</b><span class="pill ${ok?'':'r'}">${ok?'허용됨':bad}</span></div>`;
+  const cBad=c==='nocam'?'카메라 없음':c==='none'?'이 브라우저는 안 돼요':'허용 안 됨',gBad=g==='off'?'위치 서비스 꺼짐':g==='none'?'이 브라우저는 안 돼요':'허용 안 됨';
+  const ext=isKakao?`<a class="btn p" href="kakaotalk://web/openExternal?url=${encodeURIComponent(location.href)}">${isIOS?'Safari':'Chrome'}로 열기</a>`:'';
+  const G={
+   kakao:['카카오톡 안에서 열었을 때',[`카톡 안 브라우저는 카메라·위치가 자주 막혀요. 위의 <b>${isIOS?'Safari':'Chrome'}로 열기</b>를 누르거나, 화면 아래(또는 위) <b>⋯ 메뉴 → 다른 브라우저로 열기</b>를 눌러 주세요.`,isIOS?'카톡 안에서 계속 쓰려면: 설정 앱 → 카카오톡 → 카메라·위치 켜기':'카톡 안에서 계속 쓰려면: 설정 → 애플리케이션 → 카카오톡 → 권한 → 카메라·위치 허용']],
+   ios:['아이폰 Safari',['주소창의 <b>가가</b>(또는 aA) 버튼 → <b>웹 사이트 설정</b> → 카메라와 위치를 <b>허용</b>으로 바꿔요.','위치가 계속 안 되면: 설정 앱 → 개인정보 보호 및 보안 → <b>위치 서비스 켬</b> → 맨 아래 <b>Safari 웹 사이트</b> → "앱을 사용하는 동안"','이 화면으로 돌아와 <b>다시 확인</b>을 눌러요.']],
+   iosc:['아이폰 Chrome',['설정 앱 → <b>Chrome</b> → 카메라와 위치를 허용해요.','설정 앱 → 개인정보 보호 및 보안 → <b>위치 서비스 켬</b>','이 화면으로 돌아와 <b>다시 확인</b>을 눌러요.']],
+   and:['안드로이드 Chrome',['주소창 왼쪽 아이콘(자물쇠나 조절 모양) → <b>권한</b>(또는 사이트 설정) → 카메라와 위치를 <b>허용</b>해요.','화면 위에서 아래로 내려 <b>위치</b>(GPS)를 켜요.','그래도 안 되면: 설정 → 애플리케이션 → Chrome → 권한 → 카메라·위치 허용','이 화면으로 돌아와 <b>다시 확인</b>을 눌러요.']],
+   sam:['삼성 인터넷',['주소창의 자물쇠 아이콘 → <b>권한</b> → 카메라와 위치를 <b>허용</b>해요.','화면 위에서 아래로 내려 <b>위치</b>(GPS)를 켜요.','그래도 안 되면: 설정 → 애플리케이션 → 삼성 인터넷 → 권한 → 카메라·위치 허용','이 화면으로 돌아와 <b>다시 확인</b>을 눌러요.']]};
+  const mine=isKakao?'kakao':isIOS?(isIOSChrome?'iosc':'ios'):isSam?'sam':'and';
+  const box=k=>`<h3>${G[k][0]}</h3><ol class="steps">${G[k][1].map(x=>`<li>${x}</li>`).join('')}</ol>`;
+  app.innerHTML=`<div class="hello"><h1>앱을 사용할 수 없어요</h1><p class="meta">출퇴근 사진과 위치 기록을 위해 <b>카메라와 위치 허용이 꼭 필요해요.</b> 둘 다 허용해야 출퇴근과 보고를 할 수 있어요.</p></div>
+  <section class="card"><div class="list">${it(c==='ok','카메라',cBad)}${it(g==='ok'||g==='wait','위치',gBad)}</div>
+   ${ext}<button class="p" id="retry">다시 확인</button>
+   <p class="meta">한 번 "허용 안 함"을 누르면 휴대폰이 다시 묻지 않는 경우가 많아요. 그럴 땐 아래 방법으로 직접 켜 주세요.</p></section>
+  <section class="card">${box(mine)}${isKakao?box(isIOS?'ios':'and'):''}
+   <details><summary>다른 브라우저 안내 보기</summary>${Object.keys(G).filter(k=>k!==mine&&!(isKakao&&k===(isIOS?'ios':'and'))).map(box).join('')}</details></section>`;
+  $('#retry').onclick=()=>location.reload();
+}
 /* 오늘 */
 async function load(){
   try{[S,stats]=await Promise.all([rpc('w_today',{p_token:tok}),rpc('w_stats',{p_token:tok})])}catch(e){if(tok)app.innerHTML=`<p class="err">${esc(e.message)}</p>`;return}
   $('#who').innerHTML=`${esc(S.worker.name)}님 <button class="q" id="lo">로그아웃</button>`;$('#lo').onclick=()=>logout();
+  if(!permOK&&!(await gate()))return;
   dr={today:mkDraft(S.report),prev:mkDraft(S.prev)};if(!S.prev)vw='today';else if(!S.report&&!isDone(S.prev))vw='prev';draft=dr[vw];
   render();
 }
@@ -177,30 +214,33 @@ function geo(r,k){const la=r['clock_'+k+'_lat'],ln=r['clock_'+k+'_lng'];if(la==n
 
 /* 카메라 */
 let stream=null,camTick=null;
+function fitCam(){const h=window.visualViewport?.height||innerHeight;$('#cam').style.height=h+'px'}
 function openCam(){return new Promise(async(res,rej)=>{
   if(!navigator.mediaDevices?.getUserMedia)return rej(new Error('이 브라우저에서는 카메라를 쓸 수 없어요. 크롬이나 사파리로 열어 주세요.'));
-  try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1600}},audio:false})}catch(e){return rej(new Error('카메라 권한을 허용해 주세요.'))}
-  const v=$('#vid');v.srcObject=stream;await v.play().catch(()=>{});$('#cam').classList.add('on');
+  try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1600}},audio:false})}catch(e){const er=new Error('카메라 권한을 허용해 주세요.');er.denied=e&&e.name!=='NotFoundError';return rej(er)}
+  const v=$('#vid');v.srcObject=stream;await v.play().catch(()=>{});$('#cam').classList.add('on');fitCam();addEventListener('resize',fitCam);
   const tick=()=>$('#camT').textContent=new Date().toLocaleTimeString('ko-KR',{hour12:false});tick();camTick=setInterval(tick,1000);
-  const close=()=>{clearInterval(camTick);$('#cam').classList.remove('on');stream.getTracks().forEach(t=>t.stop());stream=null};
+  const close=()=>{removeEventListener('resize',fitCam);clearInterval(camTick);$('#cam').classList.remove('on');stream.getTracks().forEach(t=>t.stop());stream=null};
   $('#camX').onclick=()=>{close();rej(null)};
   $('#shut').onclick=()=>{const w=v.videoWidth,h=v.videoHeight;if(!w){return}
     const big=shrink(v,w,h,1280,.8),sm=shrink(v,w,h,240,.6);close();res({big,sm})};
 })}
 function shrink(v,w,h,max,q){const s=Math.min(1,max/Math.max(w,h)),c=document.createElement('canvas');c.width=Math.round(w*s);c.height=Math.round(h*s);c.getContext('2d').drawImage(v,0,0,c.width,c.height);return {canvas:c,url:c.toDataURL('image/jpeg',q)}}
 const toBlob=c=>new Promise(r=>c.toBlob(r,'image/jpeg',.8));
-const getPos=()=>new Promise(res=>{if(!navigator.geolocation)return res(null);navigator.geolocation.getCurrentPosition(p=>res({lat:p.coords.latitude,lng:p.coords.longitude,acc:p.coords.accuracy}),()=>res(null),{enableHighAccuracy:true,timeout:10000,maximumAge:0})});
+const getPos=()=>new Promise(res=>{if(!navigator.geolocation)return res({err:'none'});navigator.geolocation.getCurrentPosition(p=>{lastPos={lat:p.coords.latitude,lng:p.coords.longitude,acc:p.coords.accuracy,t:Date.now()};res(lastPos)},e=>res(e.code!==1&&lastPos&&Date.now()-lastPos.t<30*6e4?lastPos:{err:e.code===1?'denied':'fail'}),{enableHighAccuracy:true,timeout:15000,maximumAge:0})});
 async function punch(k){
   const pid=S.report?.pharmacy_id||$('#phs').value;if(!pid){toast('근무지를 먼저 골라 주세요');$('#phs').focus();return}
   const posP=getPos();let shot;
-  try{shot=await openCam()}catch(e){if(e)toast(e.message);return}
+  try{shot=await openCam()}catch(e){if(e&&e.denied){permOK=false;blockView('denied','ok');return}if(e)toast(e.message);return}
   toast('기록 중…');
-  try{const pos=await posP;const path=`${S.worker.id}/${S.date}/${k}-${crypto.randomUUID()}.jpg`;
+  let pos;
+  try{pos=await posP;if(pos.err){if(pos.err==='fail'){toast('위치를 확인하지 못했어요. 위치(GPS)를 켜고 다시 눌러 주세요.');return}permOK=false;blockView('ok',pos.err);return}
+    const path=`${S.worker.id}/${S.date}/${k}-${crypto.randomUUID()}.jpg`;
     await upload(path,await toBlob(shot.big.canvas));
     S.report=await rpc('w_punch',{p_token:tok,p_kind:k,p_pharmacy:pid,p_photo:path,p_thumb:shot.sm.url,p_lat:pos?.lat??null,p_lng:pos?.lng??null,p_acc:pos?.acc??null});
     if(k==='in'){dr.today=dr.today||mkDraft(null);vw='today';draft=dr.today}
     stats=await rpc('w_stats',{p_token:tok}).catch(()=>stats);
-    toast(`${k==='in'?'출근':'퇴근'} ${hm(S.report['clock_'+k])} 기록${flagText(k,S.report['clock_'+k])}${pos?'':' · 위치를 받지 못했어요'}`);render();
+    toast(`${k==='in'?'출근':'퇴근'} ${hm(S.report['clock_'+k])} 기록${flagText(k,S.report['clock_'+k])}`);render();
   }catch(e){toast(e.message)}
 }
 
@@ -277,7 +317,7 @@ async function save(){
 let stTab='sum',hist=null,stMon=null,stPer='m0',stPh='';
 const ym=d=>String(d).slice(0,7),ymLab=k=>`${+k.slice(0,4)%100}.${+k.slice(5,7)}월`;
 const ymAdd=(k,n)=>{const d=new Date(+k.slice(0,4),+k.slice(5,7)-1+n,1);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')};
-const bar=(v,max)=>`<div class="bar"><i style="width:${max?Math.max(2,Math.round(v/max*100)):0}%"></i></div>`;
+const bar=(v,max)=>`<div class="sbar"><i style="width:${max?Math.max(2,Math.round(v/max*100)):0}%"></i></div>`;
 function statsView(){
   if(!stats)return '';
   const tabs=[['sum','요약'],['day','일별'],['mon','월별'],['prod','약국·품목']];
