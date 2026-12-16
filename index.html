@@ -54,6 +54,13 @@ button:disabled{opacity:.45;cursor:default}
 #vws button{min-height:56px;line-height:1.2}
 .btn{display:flex;align-items:center;justify-content:center;min-height:48px;border-radius:999px;font-weight:800;text-decoration:none}.btn.p{background:var(--g);color:var(--on);margin-bottom:8px}
 ol.steps{margin:4px 0 12px;padding-inline-start:1.3em;display:grid;gap:4px}summary{cursor:pointer;font-weight:700;padding:6px 0}
+.blk{display:grid;gap:10px;border:2px solid var(--bc);border-radius:16px;padding:0 12px 12px;overflow:hidden}
+.blk .bhd{display:flex;align-items:center;gap:8px;margin:0 -12px;padding:10px 12px;background:color-mix(in srgb,var(--bc) 14%,var(--card));font-weight:800;font-size:16px}
+.blk .bhd label{display:inline;font-size:16px;color:var(--ink);font-weight:800}
+.bno{flex:none;width:24px;height:24px;border-radius:50%;background:var(--bc);color:#fff;display:grid;place-items:center;font-size:13px}
+.bsum{margin-left:auto;color:var(--bc);font-size:15px}
+.k1{--bc:var(--g)}.k2{--bc:light-dark(#2a63c9,#7ea6ff)}.k3{--bc:light-dark(#b35c00,#ffb15c)}
+#rf{gap:16px}
 .seg{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .seg button.on{background:var(--g);border-color:var(--g);color:var(--on)}
 .kp{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1px;background:var(--line);border:1.5px solid var(--line);border-radius:var(--r);overflow:hidden}
@@ -258,7 +265,7 @@ function lineRow(l,si,li){
    <span class="amt">${won(lamt(l))}원</span><button type="button" class="q" data-dl="${si}.${li}" aria-label="품목 삭제">삭제</button></div></div>`}
 function salesBlock(){
   const tot=draft.sales.reduce((a,s)=>a+samt(s),0);
-  return `<div style="display:grid;gap:10px"><div class="tot"><span>판매 내역</span><span id="stot">${draft.sales.length}건 · ${won(tot)}원</span></div>
+  return `<div class="blk k1"><div class="bhd"><span class="bno">1</span><span>판매 내역</span><span class="bsum" id="stot">${draft.sales.length}건 · ${won(tot)}원</span></div>
   ${draft.sales.map((s,si)=>`<div class="sale"><div class="tot"><span>${si+1}번째 판매</span><span class="samt">${won(samt(s))}원</span></div>
     ${s.lines.map((l,li)=>lineRow(l,si,li)).join('')}
     <div style="display:flex;justify-content:space-between;gap:8px"><button type="button" class="q" data-al="${si}">+ 품목 추가</button><button type="button" class="q" data-ds="${si}" style="color:var(--red)">이 판매 삭제</button></div></div>`).join('')}
@@ -267,14 +274,14 @@ function salesBlock(){
 function reportForm(done){
   const tot=draft.items.reduce((a,x)=>a+lamt(x),0);
   return `<section class="card" id="rf"><div style="display:flex;justify-content:space-between;align-items:center"><h2>일일 보고</h2><span class="pill ${done?'':'w'}">${done?'보고 완료':'보고 미완료'}</span></div>
-  <p class="meta">${vw==='prev'?`어제(${dlab(S.prev.date)}) 보고예요. 오늘 밤 12시 전까지 고칠 수 있어요. 출퇴근 기록은 고칠 수 없어요.`:'퇴근 전이든 후든 입력하면 되고, 내일 밤 12시 전까지 고칠 수 있어요.'}</p>
+  <p class="meta">${vw==='prev'?`어제(${dlab(S.prev.date)}) 보고예요. 오늘 밤 12시 전까지 고칠 수 있어요. 출퇴근 기록은 고칠 수 없어요.`:'보고는 오늘 안에 꼭 마쳐 주세요. 보고한 판매·발주·특이사항에 틀린 게 있으면 내일 밤 12시 전까지 고칠 수 있어요.'}</p>
   ${(()=>{const r=R();if(done||!r)return '';const m=[!(r.order_none||(r.order_items||[]).length)&&'발주',!r.memo&&'근무 특이사항',!r.clock_out&&(vw==='prev'?'퇴근 미기록(관리자에게 알려 주세요)':'퇴근 사진')].filter(Boolean);return m.length?`<p class="err" style="margin:0">보고 완료까지 남은 것: ${m.join(', ')}</p>`:''})()}
   ${salesBlock()}
-  <div style="display:grid;gap:8px"><span style="font-size:13px;color:var(--mut)">발주(재주문)<span class="req">필수</span></span>
+  <div class="blk k2"><div class="bhd"><span class="bno">2</span><span>발주(재주문)<span class="req">필수</span></span></div>
    <div class="seg"><button type="button" id="oi" class="${!draft.none?'on':''}">품목 입력</button><button type="button" id="on" class="${draft.none?'on':''}">발주 없음</button></div>
    ${draft.none?'<p class="meta">오늘 발주는 없는 것으로 보고합니다.</p>':`<div class="sale">${draft.items.map((x,i)=>lineRow(x,'o',i)).join('')}
     <button type="button" id="add">+ 품목 추가</button><div class="tot"><span>발주 합계</span><span id="tot">${won(tot)}원</span></div></div>`}</div>
-  <label><span>근무 특이사항<span class="req">필수</span></span><textarea id="memo" placeholder="예: 시식 반응 좋음, 오후 재고 소진, 약사님 추가 발주 요청">${esc(draft.memo)}</textarea></label>
+  <div class="blk k3"><div class="bhd"><span class="bno">3</span><label for="memo">근무 특이사항<span class="req">필수</span></label></div><textarea id="memo" placeholder="예: 시식 반응 좋음, 오후 재고 소진, 약사님 추가 발주 요청">${esc(draft.memo)}</textarea></div>
   <p class="err" id="ferr"></p><button class="p" id="save">저장</button><p class="meta" style="margin:0;text-align:center">판매 중간에도 언제든 저장할 수 있어요. 발주와 특이사항까지 넣어야 보고 완료가 돼요.</p></section>`;
 }
 const num=v=>String(v).replace(/[^\d]/g,'');
