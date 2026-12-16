@@ -43,6 +43,13 @@ button:disabled{opacity:.45;cursor:default}
 .slr .amt{padding-bottom:12px}
 .amt{text-align:right;font-variant-numeric:tabular-nums;font-size:14px;color:var(--mut)}
 .tot{display:flex;justify-content:space-between;font-weight:800}
+.tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;background:var(--line);padding:4px;border-radius:12px;margin:4px 0 12px}
+.tabs button{border:0;background:transparent;padding:8px 4px;border-radius:9px;font-weight:700;font-size:14px;color:inherit;min-height:0}
+.tabs button.on{background:var(--card);color:var(--g);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.bar{height:8px;background:var(--line);border-radius:4px;overflow:hidden;margin:4px 0 2px}.bar i{display:block;height:100%;background:var(--g);border-radius:4px}
+.bh{display:flex;justify-content:space-between;gap:8px;align-items:baseline}.bh>span{font-weight:800;white-space:nowrap}
+.mnav{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}.mnav button{width:44px;min-height:0;padding:6px}
+#stb h3{margin:14px 0 6px}.up{color:#1a7f37}.dn{color:#c0392b}.it.sel{border-color:var(--g);border-width:1.5px}
 .seg{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .seg button.on{background:var(--g);border-color:var(--g);color:var(--on)}
 .kp{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1px;background:var(--line);border:1.5px solid var(--line);border-radius:var(--r);overflow:hidden}
@@ -132,6 +139,7 @@ function render(){
   $('#phs').onchange=()=>render();
   app.querySelectorAll('[data-punch]').forEach(b=>b.onclick=()=>punch(b.dataset.punch));
   if(r)bindForm();
+  bindStats();
 }
 function pun(k,lab){
   const r=S.report||{},t=r['clock_'+k],th=r['clock_'+k+'_thumb'];
@@ -246,20 +254,73 @@ async function save(){
   const b=$('#save');b.disabled=true;
   try{S.report=await rpc('w_save',{p_token:tok,p_sales:draft.sales.map(s=>({lines:s.lines.map(l=>({product_id:l.custom?null:l.product_id,name:l.name,qty:+l.qty,price:+l.price}))})),p_items:items.map(l=>({product_id:l.custom?null:l.product_id,name:l.name,qty:+l.qty,price:+l.price})),p_none:draft.none,p_memo:draft.memo});
     draft.items=items;const miss=[!draft.none&&!items.length&&'발주(품목 또는 발주 없음)',!draft.memo.trim()&&'근무 특이사항',!S.report.clock_out&&'퇴근 사진'].filter(Boolean);
-    toast(miss.length?`저장했어요. 오늘 안에 남은 것: ${miss.join(', ')}`:'보고를 모두 마쳤어요');stats=await rpc('w_stats',{p_token:tok}).catch(()=>stats);render()}
+    toast(miss.length?`저장했어요. 오늘 안에 남은 것: ${miss.join(', ')}`:'보고를 모두 마쳤어요');stats=await rpc('w_stats',{p_token:tok}).catch(()=>stats);hist=null;render()}
   catch(er){e.textContent=er.message;b.disabled=false}
 }
 
 /* 내 실적 */
+let stTab='sum',hist=null,stMon=null,stPer='m0',stPh='';
+const ym=d=>String(d).slice(0,7),ymLab=k=>`${+k.slice(0,4)%100}.${+k.slice(5,7)}월`;
+const ymAdd=(k,n)=>{const d=new Date(+k.slice(0,4),+k.slice(5,7)-1+n,1);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')};
+const bar=(v,max)=>`<div class="bar"><i style="width:${max?Math.max(2,Math.round(v/max*100)):0}%"></i></div>`;
 function statsView(){
-  if(!stats)return '';const m=stats.month,p=stats.prev;
+  if(!stats)return '';
+  const tabs=[['sum','요약'],['day','일별'],['mon','월별'],['prod','약국·품목']];
+  return `<section class="card" id="stv"><h2>내 실적</h2><div class="tabs">${tabs.map(([k,l])=>`<button data-st="${k}" class="${stTab===k?'on':''}">${l}</button>`).join('')}</div><div id="stb">${stBody()}</div></section>`;
+}
+function stBody(){
+  if(stTab==='sum')return sumView();
+  if(!hist)return '<p class="meta">불러오는 중…</p>';
+  return stTab==='day'?dayView():stTab==='mon'?monView():prodView();
+}
+function sumView(){
+  const m=stats.month,p=stats.prev;
   const ch=(a,b)=>b?` <span class="meta">지난달 ${man(b)}</span>`:'';
-  return `<section class="card"><h2>이번 달 내 실적</h2>
-  <div class="kp"><div>근무<b>${m.days}일</b><span class="meta">보고 완료 ${m.done}일</span></div><div>매출(원)<b>${man(m.sales)}</b>${ch(m.sales,p.sales)}</div>
+  return `<h3>이번 달</h3><div class="kp"><div>근무<b>${m.days}일</b><span class="meta">보고 완료 ${m.done}일</span></div><div>매출(원)<b>${man(m.sales)}</b>${ch(m.sales,p.sales)}</div>
   <div>판매 건수<b>${won(m.cnt)}건</b><span class="meta">객단가 ${m.cnt?won(Math.round(m.sales/m.cnt)):'-'}원</span></div><div>발주(원)<b>${man(m.order)}</b></div></div>
   ${(stats.top||[]).length?`<h3>이번 달 많이 판 품목</h3><div class="list">${stats.top.map(x=>`<div class="it" style="display:flex;justify-content:space-between;gap:8px"><b>${esc(x.name)}</b><span class="meta">${won(x.qty)}개 · ${won(x.amt)}원</span></div>`).join('')}</div>`:''}
   ${stats.recent.length?`<h3>최근 보고</h3><div class="list">${stats.recent.map(x=>`<div class="it"><b>${dlab(x.date)} ${esc(x.pharmacy||'')} ${x.off?'<span class="pill w">일정 외</span>':''}</b>
-   <span class="meta">출근 ${hm(x.clock_in)||'-'} · 퇴근 ${hm(x.clock_out)||'-'} · 매출 ${won(x.sales)}원 · ${x.cnt??0}건 · 발주 ${x.order_none?'없음':won(x.order)+'원'}</span></div>`).join('')}</div>`:''}</section>`;
+   <span class="meta">출근 ${hm(x.clock_in)||'-'} · 퇴근 ${hm(x.clock_out)||'-'} · 매출 ${won(x.sales)}원 · ${x.cnt??0}건 · 발주 ${x.order_none?'없음':won(x.order)+'원'}</span></div>`).join('')}</div>`:''}`;
+}
+function dayView(){
+  const cur=ym(S.date);stMon=stMon||cur;
+  const rows=hist.filter(r=>ym(r.date)===stMon),max=Math.max(0,...rows.map(r=>+r.sales));
+  const t=rows.reduce((a,r)=>(a.s+=+r.sales,a.c+=+r.cnt,a),{s:0,c:0});
+  const first=hist.length?ym(hist[0].date):cur;
+  return `<div class="mnav"><button data-mv="-1" ${stMon<=first?'disabled':''}>‹</button><b>${+stMon.slice(0,4)}년 ${+stMon.slice(5)}월</b><button data-mv="1" ${stMon>=cur?'disabled':''}>›</button></div>
+  <div class="kp"><div>근무<b>${rows.length}일</b></div><div>매출(원)<b>${man(t.s)}</b></div><div>판매 건수<b>${won(t.c)}건</b><span class="meta">객단가 ${t.c?won(Math.round(t.s/t.c)):'-'}원</span></div><div>일 평균(원)<b>${rows.length?man(Math.round(t.s/rows.length)):'-'}</b></div></div>
+  ${rows.length?`<div class="list">${rows.slice().reverse().map(r=>`<div class="it"><div class="bh"><b>${dlab(r.date)} <span class="meta">${esc(r.pharmacy||'')}</span>${r.off?' <span class="pill w">일정 외</span>':''}</b><span>${won(r.sales)}원</span></div>${bar(+r.sales,max)}<span class="meta">${won(r.cnt)}건 · 객단가 ${r.cnt?won(Math.round(r.sales/r.cnt)):'-'}원 · 출근 ${hm(r.clock_in)||'-'} · 퇴근 ${hm(r.clock_out)||'-'}</span></div>`).join('')}</div>`:'<p class="meta">이 달에는 보고한 근무가 없어요.</p>'}`;
+}
+function monView(){
+  const cur=ym(S.date),ks=[];for(let i=11;i>=0;i--)ks.push(ymAdd(cur,-i));
+  const g={};ks.forEach(k=>g[k]={d:0,s:0,c:0});hist.forEach(r=>{const x=g[ym(r.date)];if(x){x.d++;x.s+=+r.sales;x.c+=+r.cnt}});
+  const max=Math.max(0,...ks.map(k=>g[k].s));const shown=ks.filter((k,i)=>g[k].d||k===cur).reverse();
+  return `<p class="meta">최근 12개월 내 매출이에요.</p><div class="list">${shown.map(k=>{const x=g[k],pv=g[ymAdd(k,-1)];const d=pv&&pv.s?Math.round((x.s-pv.s)/pv.s*100):null;
+   return `<div class="it"><div class="bh"><b>${ymLab(k)}${k===cur?' <span class="meta">(진행 중)</span>':''}</b><span>${won(x.s)}원</span></div>${bar(x.s,max)}<span class="meta">근무 ${x.d}일 · ${won(x.c)}건 · 객단가 ${x.c?won(Math.round(x.s/x.c)):'-'}원${d!==null?` · 전월 대비 <b class="${d>=0?'up':'dn'}">${d>=0?'+':''}${d}%</b>`:''}</span></div>`}).join('')}</div>`;
+}
+function prodView(){
+  const cur=ym(S.date);const per={m0:['이번 달',cur,cur],m1:['지난달',ymAdd(cur,-1),ymAdd(cur,-1)],m3:['최근 3개월',ymAdd(cur,-2),cur],m12:['최근 12개월',ymAdd(cur,-11),cur]};
+  const [,a,b]=per[stPer];const rows=hist.filter(r=>ym(r.date)>=a&&ym(r.date)<=b);
+  const phs={};rows.forEach(r=>{const k=r.pharmacy_id||'';(phs[k]=phs[k]||{n:r.pharmacy||'(약국 미지정)',d:0,s:0,c:0});phs[k].d++;phs[k].s+=+r.sales;phs[k].c+=+r.cnt});
+  if(stPh&&!phs[stPh])stPh='';
+  const sel=rows.filter(r=>!stPh||(r.pharmacy_id||'')===stPh);
+  const pr={};sel.forEach(r=>(r.lines||[]).forEach(l=>{const k=l.pid||'c:'+l.name;(pr[k]=pr[k]||{n:l.name||'-',q:0,a:0,c:!l.pid});pr[k].q+=+l.qty||0;pr[k].a+=+l.amt||0}));
+  const list=Object.values(pr).sort((x,y)=>y.a-x.a||y.q-x.q),tot=list.reduce((s,x)=>s+x.a,0),max=list[0]?.a||0;
+  const pl=Object.entries(phs).sort((x,y)=>y[1].s-x[1].s);
+  return `<div class="row"><label>기간<select id="stPer">${Object.entries(per).map(([k,[l]])=>`<option value="${k}" ${k===stPer?'selected':''}>${l}</option>`).join('')}</select></label>
+   <label>약국<select id="stPh"><option value="">전체 약국</option>${pl.map(([k,x])=>`<option value="${esc(k)}" ${k===stPh?'selected':''}>${esc(x.n)}</option>`).join('')}</select></label></div>
+  ${pl.length?`<h3>약국별</h3><div class="list">${pl.map(([k,x])=>`<div class="it${k===stPh?' sel':''}"><div class="bh"><b>${esc(x.n)}</b><span>${won(x.s)}원</span></div><span class="meta">근무 ${x.d}일 · ${won(x.c)}건 · 일 평균 ${won(Math.round(x.s/x.d))}원</span></div>`).join('')}</div>`:''}
+  <h3>품목 순위${stPh?' · '+esc(phs[stPh].n):''}</h3>
+  ${list.length?`<div class="list">${list.map((x,i)=>`<div class="it"><div class="bh"><b>${i+1}. ${esc(x.n)}${x.c?' <span class="pill w">직접 입력</span>':''}</b><span>${won(x.a)}원</span></div>${bar(x.a,max)}<span class="meta">${won(x.q)}개 · 비중 ${tot?Math.round(x.a/tot*1000)/10:0}%</span></div>`).join('')}</div>`:'<p class="meta">이 기간에 입력한 판매 품목이 없어요.</p>'}`;
+}
+function bindStats(){
+  const box=$('#stv');if(!box)return;
+  const re=()=>{$('#stb').innerHTML=stBody();box.querySelectorAll('[data-st]').forEach(b=>b.classList.toggle('on',b.dataset.st===stTab));bindStats()};
+  const need=async()=>{if(stTab==='sum'||hist||box._ld)return;box._ld=1;try{hist=await rpc('w_history',{p_token:tok,p_months:12})||[]}catch(e){box._ld=0;$('#stb').innerHTML=`<p class="err">${esc(e.message)}</p>`;return}re()};
+  box.querySelectorAll('[data-st]').forEach(b=>b.onclick=()=>{stTab=b.dataset.st;re();need()});need();
+  box.querySelectorAll('[data-mv]').forEach(b=>b.onclick=()=>{stMon=ymAdd(stMon,+b.dataset.mv);re()});
+  const p=$('#stPer');if(p)p.onchange=()=>{stPer=p.value;re()};
+  const h=$('#stPh');if(h)h.onchange=()=>{stPh=h.value;re()};
 }
 
 if(!C.url){app.innerHTML='<p class="err">설정이 아직 연결되지 않았어요.</p>'}
