@@ -313,7 +313,8 @@ function repText(r,date){
   const L=['[창고형 매장 홍보근무 당일 보고]',`■ 날짜: ${dlab(date)}`,`■ 근무지: ${place}`,`■ 근무자: ${S.worker.name}`,
     `■ 출근 ${hm(r.clock_in)||'미기록'} / 퇴근 ${r.clock_out?hm(r.clock_out):'미기록'}`,''];
   L.push(`① 판매: ${cnt}건 · ${won(stot)}원${cnt?` (객단가 ${won(Math.round(stot/cnt))}원)`:''}`);
-  if(cnt)agg(sales.flatMap(x=>x.lines||[])).forEach(([k,o])=>L.push(` - ${k} ${o.q}개 · ${won(o.a)}원`));else L.push(' - 판매 없음');
+  if(cnt){sales.forEach((x,i)=>{const ls=x.lines||[];L.push(` ${i+1}) ${ls.map(l=>`${pn(l)} ${+l.qty||0}개`).join(', ')} · ${won(ls.reduce((a,l)=>a+lamt(l),0))}원`)});
+    L.push(' ▶ 품목별 합계');agg(sales.flatMap(x=>x.lines||[])).forEach(([k,o])=>L.push(` - ${k} ${o.q}개 · ${won(o.a)}원`))}else L.push(' - 판매 없음');
   L.push('');
   if(r.order_none)L.push('② 발주(재주문): 발주 없음');
   else if(items.length){L.push(`② 발주(재주문): ${won(otot)}원`);agg(items).forEach(([k,o])=>L.push(` - ${k} ${o.q}개 · ${won(o.a)}원`))}
