@@ -145,14 +145,18 @@ async function camCheck(){if(!navigator.mediaDevices?.getUserMedia)return 'none'
 const geoCheck=()=>new Promise(res=>{if(!navigator.geolocation)return res('none');
   navigator.geolocation.getCurrentPosition(p=>{lastPos={lat:p.coords.latitude,lng:p.coords.longitude,acc:p.coords.accuracy,t:Date.now()};res('ok')},e=>res(e.code===1?'denied':e.code===2?'off':'wait'),{enableHighAccuracy:false,timeout:20000,maximumAge:600000})});
 async function gate(){
-  app.innerHTML=`<div class="hello"><h1>카메라와 위치 확인 중</h1><p class="meta">허용을 묻는 창이 뜨면 <b>허용</b>을 눌러 주세요. 출퇴근 사진과 위치 기록에 꼭 필요해요.</p></div><section class="card"><p class="meta">확인 중…</p></section>`;
-  const [c,g]=await Promise.all([camCheck(),geoCheck()]);
+  app.innerHTML=`<div class="hello"><h1>카메라와 위치 확인 중</h1><p class="meta">허용을 묻는 창이 뜨면 <b>허용</b>을 눌러 주세요. 출퇴근 사진과 위치 기록에 꼭 필요해요.</p></div><section class="card"><p class="meta" id="gwait">확인 중…</p></section>`;
+  const tmo=(p,ms)=>Promise.race([p,new Promise(r=>setTimeout(()=>r('stuck'),ms))]);
+  const rt=setTimeout(()=>{const x=$('#gwait');if(x)x.innerHTML='응답이 늦어지고 있어요. <button class="p" id="gre" type="button">다시 시도</button>';const b=$('#gre');if(b)b.onclick=()=>location.reload()},8000);
+  // 카메라와 위치를 한 번에 물으면 일부 인앱 브라우저에서 멈춰서 차례로 물음
+  const c=await tmo(camCheck(),30000);const g=c==='stuck'?'stuck':await tmo(geoCheck(),25000);clearTimeout(rt);
   if(c==='ok'&&(g==='ok'||g==='wait')){permOK=true;return true}
   blockView(c,g);return false;
 }
 function blockView(c,g){
   const it=(ok,lab,bad)=>`<div class="it" style="display:flex;justify-content:space-between;gap:8px"><b>${lab}</b><span class="pill ${ok?'':'r'}">${ok?'허용됨':bad}</span></div>`;
-  const cBad=c==='nocam'?'카메라 없음':c==='none'?'이 브라우저는 안 돼요':'허용 안 됨',gBad=g==='off'?'위치 서비스 꺼짐':g==='none'?'이 브라우저는 안 돼요':'허용 안 됨';
+  const cBad=c==='nocam'?'카메라 없음':c==='none'?'이 브라우저는 안 돼요':c==='stuck'?'응답 없음':'허용 안 됨',gBad=g==='off'?'위치 서비스 꺼짐':g==='none'?'이 브라우저는 안 돼요':g==='stuck'?(c==='stuck'?'확인 못 함':'응답 없음'):'허용 안 됨';
+  const stuck=c==='stuck'||g==='stuck';
   const ext=isKakao?`<a class="btn p" href="kakaotalk://web/openExternal?url=${encodeURIComponent(location.href)}">${isIOS?'Safari':'Chrome'}로 열기</a>`:'';
   const G={
    kakao:['카카오톡 안에서 열었을 때',[`카톡 안 브라우저는 카메라·위치가 자주 막혀요. 위의 <b>${isIOS?'Safari':'Chrome'}로 열기</b>를 누르거나, 화면 아래(또는 위) <b>⋯ 메뉴 → 다른 브라우저로 열기</b>를 눌러 주세요.`,isIOS?'카톡 안에서 계속 쓰려면: 설정 앱 → 카카오톡 → 카메라·위치 켜기':'카톡 안에서 계속 쓰려면: 설정 → 애플리케이션 → 카카오톡 → 권한 → 카메라·위치 허용']],
@@ -165,6 +169,7 @@ function blockView(c,g){
   app.innerHTML=`<div class="hello"><h1>앱을 사용할 수 없어요</h1><p class="meta">출퇴근 사진과 위치 기록을 위해 <b>카메라와 위치 허용이 꼭 필요해요.</b> 둘 다 허용해야 출퇴근과 보고를 할 수 있어요.</p></div>
   <section class="card"><div class="list">${it(c==='ok','카메라',cBad)}${it(g==='ok'||g==='wait','위치',gBad)}</div>
    ${ext}<button class="p" id="retry">다시 확인</button>
+   ${stuck?`<p class="err" style="margin:0">휴대폰이 응답하지 않았어요. <b>다시 확인</b>을 눌러 보고, 계속 멈추면 휴대폰 위치(GPS)가 켜져 있는지 확인${isKakao?'하거나 위의 버튼으로 다른 브라우저에서 열어':'해'} 주세요.</p>`:''}
    <p class="meta">한 번 "허용 안 함"을 누르면 휴대폰이 다시 묻지 않는 경우가 많아요. 그럴 땐 아래 방법으로 직접 켜 주세요.</p></section>
   <section class="card">${box(mine)}${isKakao?box(isIOS?'ios':'and'):''}
    <details><summary>다른 브라우저 안내 보기</summary>${Object.keys(G).filter(k=>k!==mine&&!(isKakao&&k===(isIOS?'ios':'and'))).map(box).join('')}</details></section>`;
