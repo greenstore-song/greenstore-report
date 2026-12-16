@@ -198,9 +198,9 @@ function render(){
   <section class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><h2>출퇴근</h2>${off?'<span class="pill w">일정 외 근무</span>':cur?'<span class="pill">일정대로</span>':''}</div>
    ${r?`<label>근무지<input value="${esc(r.pharmacy_id?(ph(r.pharmacy_id)?.name||''):(r.custom_place||''))}" disabled></label>`
    :`${opts.length?`<label>근무지<select id="phs">${opts.map(p=>`<option value="${esc(p.id)}" ${p.id===cur?'selected':''}>${esc(p.name)}${p.store?' · '+esc(p.store):''} (오늘 일정)</option>`).join('')}<option value="__c" ${custom?'selected':''}>일정에 없는 곳 (직접 입력)</option></select></label>`:'<p class="meta" style="margin:0">오늘 잡힌 일정이 없어서 근무지를 직접 입력해야 해요.</p>'}
-   ${custom?`<label><span>근무지 약국 이름<span class="req">필수</span></span><input id="plc" list="plcl" maxlength="60" autocomplete="off" placeholder="예: 세종아름다운약국" value="${esc(plc.name)}"></label>
+   ${custom?`<label><span>근무지 약국 이름<span class="req">필수</span></span><input id="plc" list="plcl" maxlength="60" autocomplete="off" placeholder="예: 그린스토어약국" value="${esc(plc.name)}"></label>
    ${myP.length?`<datalist id="plcl">${myP.map(x=>`<option value="${esc(x.name)}">`).join('')}</datalist><div class="chips"><span class="meta">전에 입력한 곳</span>${myP.slice(0,8).map((x,i)=>`<button type="button" class="chip" data-plc="${i}">${esc(x.name)}</button>`).join('')}</div>`:''}
-   <label>주소나 지역<input id="pad" maxlength="120" placeholder="예: 세종시 나성동" value="${esc(plc.addr)}"></label>
+   <label>주소나 지역<input id="pad" maxlength="120" placeholder="예: OO시 OO동" value="${esc(plc.addr)}"></label>
    <p class="meta" style="margin:0">전에 간 곳이면 위 이름을 눌러 같은 이름으로 넣어 주세요. 이름이 다르면 매출이 따로 집계돼요.</p>`:''}`}
    <div class="row">${pun('in','출근')}${pun('out','퇴근')}</div>
    <p class="meta">시각은 서버 시각으로 기록되고 고칠 수 없어요. 사진은 앱 카메라로 바로 찍은 것만 받습니다.</p></section>
