@@ -86,7 +86,10 @@ const man=n=>{n=Number(n||0);return n>=10000?(Math.round(n/1000)/10).toLocaleStr
 const hm=t=>t?new Date(t).toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit',hour12:false,timeZone:'Asia/Seoul'}):'';
 const dlab=d=>{const x=new Date(d+'T00:00:00');return `${x.getMonth()+1}/${x.getDate()}(${'일월화수목금토'[x.getDay()]})`};
 let tok=null;try{tok=localStorage.getItem('gs_tok')}catch(e){}
-let S=null,draft=null,stats=null;
+let S=null,draft=null,stats=null,vw='today',dr={};
+const R=()=>vw==='prev'?S.prev:S.report;
+const mkDraft=r=>({sales:(r?.sales_items||[]).map(s=>({lines:s.lines.map(l=>({product_id:l.product_id||'',name:l.name,qty:l.qty,price:l.price,custom:!l.product_id}))})),items:(r?.order_items||[]).map(l=>({product_id:l.product_id||'',name:l.name,qty:l.qty,price:l.price,custom:!l.product_id})),none:!!r?.order_none,memo:r?.memo||''});
+const isDone=r=>!!(r&&r.clock_in&&r.clock_out&&r.memo&&(r.order_none||(r.order_items||[]).length));
 function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove('on'),3200)}
 
 async function rpc(fn,args){
@@ -126,8 +129,7 @@ takeKey();addEventListener('hashchange',()=>{if(takeKey()){$('#who').textContent
 async function load(){
   try{[S,stats]=await Promise.all([rpc('w_today',{p_token:tok}),rpc('w_stats',{p_token:tok})])}catch(e){if(tok)app.innerHTML=`<p class="err">${esc(e.message)}</p>`;return}
   $('#who').innerHTML=`${esc(S.worker.name)}님 <button class="q" id="lo">로그아웃</button>`;$('#lo').onclick=()=>logout();
-  const r=S.report;draft={sales:(r?.sales_items||[]).map(s=>({lines:s.lines.map(l=>({product_id:l.product_id||'',name:l.name,qty:l.qty,price:l.price,custom:!l.product_id}))})),items:(r?.order_items||[]).map(l=>({product_id:l.product_id||'',name:l.name,qty:l.qty,price:l.price,custom:!l.product_id})),none:!!r?.order_none,memo:r?.memo||''};
-  if(!draft.items.length&&!draft.none)draft.items=[];
+  dr={today:mkDraft(S.report),prev:mkDraft(S.prev)};if(!S.prev)vw='today';else if(!S.report&&!isDone(S.prev))vw='prev';draft=dr[vw];
   render();
 }
 const ph=id=>S.pharmacies.find(p=>p.id===id);
@@ -135,18 +137,20 @@ function render(){
   const r=S.report,sch=S.schedule,planned=sch[0]?.pharmacy_id||'';
   const cur=r?.pharmacy_id||($('#phs')?.value)||planned;
   const off=cur&&!sch.some(s=>s.pharmacy_id===cur);
-  const done=r&&r.clock_in&&r.clock_out&&r.memo&&(r.order_none||(r.order_items||[]).length);
+  const cr=R(),done=isDone(cr);
   app.innerHTML=`<div class="hello"><h1>${dlab(S.date)} 오늘 근무</h1>
    <p class="meta">${sch.length?'오늘 일정: '+sch.map(s=>esc(ph(s.pharmacy_id)?.name||'')+' '+esc(s.start||'')+'–'+esc(s.end||'')).join(', '):'오늘 잡힌 일정이 없어요. 근무하셨다면 근무지를 고르고 출근하세요.'}</p></div>
   <section class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><h2>출퇴근</h2>${off?'<span class="pill w">일정 외 근무</span>':cur?'<span class="pill">일정대로</span>':''}</div>
    <label>근무지<select id="phs" ${r?'disabled':''}><option value="">근무지 선택</option>${S.pharmacies.map(p=>`<option value="${esc(p.id)}" ${p.id===cur?'selected':''}>${esc(p.name)}${p.store?' · '+esc(p.store):''}${p.id===planned?' (오늘 일정)':''}</option>`).join('')}</select></label>
    <div class="row">${pun('in','출근')}${pun('out','퇴근')}</div>
    <p class="meta">시각은 서버 시각으로 기록되고 고칠 수 없어요. 사진은 앱 카메라로 바로 찍은 것만 받습니다.</p></section>
-  ${r?reportForm(done):''}
+  ${S.prev?`<div class="seg" id="vws"><button type="button" data-vw="today" class="${vw==='today'?'on':''}">오늘 ${dlab(S.date)} 보고</button><button type="button" data-vw="prev" class="${vw==='prev'?'on':''}">어제 ${dlab(S.prev.date)} 보고${isDone(S.prev)?'':' <span class="pill w">미완료</span>'}</button></div>`:''}
+  ${cr?reportForm(done):vw==='today'&&S.prev?'<section class="card"><p class="meta">오늘 출근을 기록하면 오늘 보고를 쓸 수 있어요.</p></section>':''}
   ${statsView()}`;
   $('#phs').onchange=()=>render();
   app.querySelectorAll('[data-punch]').forEach(b=>b.onclick=()=>punch(b.dataset.punch));
-  if(r)bindForm();
+  app.querySelectorAll('[data-vw]').forEach(b=>b.onclick=()=>{vw=b.dataset.vw;draft=dr[vw];render();$('#vws')?.scrollIntoView({block:'start',behavior:'smooth'})});
+  if(cr)bindForm();
   bindStats();
 }
 function pun(k,lab){
@@ -192,7 +196,7 @@ async function punch(k){
   try{const pos=await posP;const path=`${S.worker.id}/${S.date}/${k}-${crypto.randomUUID()}.jpg`;
     await upload(path,await toBlob(shot.big.canvas));
     S.report=await rpc('w_punch',{p_token:tok,p_kind:k,p_pharmacy:pid,p_photo:path,p_thumb:shot.sm.url,p_lat:pos?.lat??null,p_lng:pos?.lng??null,p_acc:pos?.acc??null});
-    if(k==='in'&&!draft)draft={sales:[],items:[],none:false,memo:''};
+    if(k==='in'){dr.today=dr.today||mkDraft(null);vw='today';draft=dr.today}
     stats=await rpc('w_stats',{p_token:tok}).catch(()=>stats);
     toast(`${k==='in'?'출근':'퇴근'} ${hm(S.report['clock_'+k])} 기록${flagText(k,S.report['clock_'+k])}${pos?'':' · 위치를 받지 못했어요'}`);render();
   }catch(e){toast(e.message)}
@@ -221,8 +225,8 @@ function salesBlock(){
 function reportForm(done){
   const tot=draft.items.reduce((a,x)=>a+lamt(x),0);
   return `<section class="card" id="rf"><div style="display:flex;justify-content:space-between;align-items:center"><h2>일일 보고</h2><span class="pill ${done?'':'w'}">${done?'보고 완료':'보고 미완료'}</span></div>
-  <p class="meta">퇴근 전이든 후든 오늘 안에만 입력하면 돼요. 오늘이 지나면 수정할 수 없어요.</p>
-  ${(()=>{const r=S.report;if(done||!r)return '';const m=[!(r.order_none||(r.order_items||[]).length)&&'발주',!r.memo&&'근무 특이사항',!r.clock_out&&'퇴근 사진'].filter(Boolean);return m.length?`<p class="err" style="margin:0">보고 완료까지 남은 것: ${m.join(', ')}</p>`:''})()}
+  <p class="meta">${vw==='prev'?`어제(${dlab(S.prev.date)}) 보고예요. 오늘 밤 12시 전까지 고칠 수 있어요. 출퇴근 기록은 고칠 수 없어요.`:'퇴근 전이든 후든 입력하면 되고, 내일 밤 12시 전까지 고칠 수 있어요.'}</p>
+  ${(()=>{const r=R();if(done||!r)return '';const m=[!(r.order_none||(r.order_items||[]).length)&&'발주',!r.memo&&'근무 특이사항',!r.clock_out&&(vw==='prev'?'퇴근 미기록(관리자에게 알려 주세요)':'퇴근 사진')].filter(Boolean);return m.length?`<p class="err" style="margin:0">보고 완료까지 남은 것: ${m.join(', ')}</p>`:''})()}
   ${salesBlock()}
   <div style="display:grid;gap:8px"><span style="font-size:13px;color:var(--mut)">발주(재주문)<span class="req">필수</span></span>
    <div class="seg"><button type="button" id="oi" class="${!draft.none?'on':''}">품목 입력</button><button type="button" id="on" class="${draft.none?'on':''}">발주 없음</button></div>
@@ -260,9 +264,10 @@ async function save(){
     if(!(+l.qty>0)||l.price==='')return e.textContent=`${si+1}번째 판매의 수량과 단가를 확인해 주세요.`}
   if(items.some(x=>(x.custom&&!String(x.name).trim())||!(+x.qty>0)||x.price===''))return e.textContent='발주 품목은 품목·수량·단가를 모두 입력해 주세요.';
   const b=$('#save');b.disabled=true;
-  try{S.report=await rpc('w_save',{p_token:tok,p_sales:draft.sales.map(s=>({lines:s.lines.map(l=>({product_id:l.custom?null:l.product_id,name:l.name,qty:+l.qty,price:+l.price}))})),p_items:items.map(l=>({product_id:l.custom?null:l.product_id,name:l.name,qty:+l.qty,price:+l.price})),p_none:draft.none,p_memo:draft.memo});
-    draft.items=items;const miss=[!draft.none&&!items.length&&'발주(품목 또는 발주 없음)',!draft.memo.trim()&&'근무 특이사항',!S.report.clock_out&&'퇴근 사진'].filter(Boolean);
-    toast(miss.length?`저장했어요. 오늘 안에 남은 것: ${miss.join(', ')}`:'보고를 모두 마쳤어요');stats=await rpc('w_stats',{p_token:tok}).catch(()=>stats);hist=null;render()}
+  const pv=vw==='prev';
+  try{const nr=await rpc('w_save',{p_token:tok,p_date:pv?S.prev.date:null,p_sales:draft.sales.map(s=>({lines:s.lines.map(l=>({product_id:l.custom?null:l.product_id,name:l.name,qty:+l.qty,price:+l.price}))})),p_items:items.map(l=>({product_id:l.custom?null:l.product_id,name:l.name,qty:+l.qty,price:+l.price})),p_none:draft.none,p_memo:draft.memo});if(pv)S.prev=nr;else S.report=nr;
+    draft.items=items;const miss=[!draft.none&&!items.length&&'발주(품목 또는 발주 없음)',!draft.memo.trim()&&'근무 특이사항',!pv&&!nr.clock_out&&'퇴근 사진'].filter(Boolean);
+    toast(miss.length?`저장했어요. ${pv?'오늘':'내일'} 밤 12시 전까지 남은 것: ${miss.join(', ')}`:'보고를 모두 마쳤어요');stats=await rpc('w_stats',{p_token:tok}).catch(()=>stats);hist=null;render()}
   catch(er){e.textContent=er.message;b.disabled=false}
 }
 
