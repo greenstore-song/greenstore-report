@@ -9,7 +9,7 @@
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#fff,#0c1a17);--ink:light-dark(#14231f,#e6f1ee);--mut:light-dark(#5a6b66,#97ada7);--g:light-dark(#007764,#3dbf9f);--gd:light-dark(#005a4b,#2fa386);--on:light-dark(#fff,#04241d);--red:light-dark(#d93025,#ff6b5e);--pan:light-dark(#e8f3f0,#132823);--line:light-dark(#cfe0db,#24403a);--card:light-dark(#fff,#10211d);--warn:light-dark(#b35c00,#ffb15c);--r:16px}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "나눔스퀘어라운드","NanumSquareRound","Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;overflow-x:clip}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "나눔스퀘어라운드","NanumSquareRound","Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;overflow-x:clip;word-break:keep-all;overflow-wrap:anywhere}
 h1,h2,h3{font-weight:800;line-height:1.2;margin:0}h1{font-size:26px}h2{font-size:20px}h3{font-size:16px}
 .wrap{max-width:560px;margin:0 auto;padding:0 16px}
 header{padding:16px 0 10px;display:flex;align-items:center;justify-content:space-between;gap:10px}
@@ -50,6 +50,8 @@ button:disabled{opacity:.45;cursor:default}
 .bh{display:flex;justify-content:space-between;gap:8px;align-items:baseline}.bh>span{font-weight:800;white-space:nowrap}
 .mnav{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}.mnav button{width:44px;min-height:0;padding:6px}
 #stb h3{margin:14px 0 6px}.up{color:#1a7f37}.dn{color:#c0392b}.it.sel{border-color:var(--g);border-width:1.5px}
+.vd{display:block;font-size:12px;font-weight:600;opacity:.85}
+#vws button{min-height:56px;line-height:1.2}
 .seg{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .seg button.on{background:var(--g);border-color:var(--g);color:var(--on)}
 .kp{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1px;background:var(--line);border:1.5px solid var(--line);border-radius:var(--r);overflow:hidden}
@@ -144,7 +146,7 @@ function render(){
    <label>근무지<select id="phs" ${r?'disabled':''}><option value="">근무지 선택</option>${S.pharmacies.map(p=>`<option value="${esc(p.id)}" ${p.id===cur?'selected':''}>${esc(p.name)}${p.store?' · '+esc(p.store):''}${p.id===planned?' (오늘 일정)':''}</option>`).join('')}</select></label>
    <div class="row">${pun('in','출근')}${pun('out','퇴근')}</div>
    <p class="meta">시각은 서버 시각으로 기록되고 고칠 수 없어요. 사진은 앱 카메라로 바로 찍은 것만 받습니다.</p></section>
-  ${S.prev?`<div class="seg" id="vws"><button type="button" data-vw="today" class="${vw==='today'?'on':''}">오늘 ${dlab(S.date)} 보고</button><button type="button" data-vw="prev" class="${vw==='prev'?'on':''}">어제 ${dlab(S.prev.date)} 보고${isDone(S.prev)?'':' <span class="pill w">미완료</span>'}</button></div>`:''}
+  ${S.prev?`<div class="seg" id="vws"><button type="button" data-vw="today" class="${vw==='today'?'on':''}">오늘 보고<small class="vd">${dlab(S.date)}</small></button><button type="button" data-vw="prev" class="${vw==='prev'?'on':''}">어제 보고<small class="vd">${dlab(S.prev.date)}${isDone(S.prev)?'':' · 미완료'}</small></button></div>`:''}
   ${cr?reportForm(done):vw==='today'&&S.prev?'<section class="card"><p class="meta">오늘 출근을 기록하면 오늘 보고를 쓸 수 있어요.</p></section>':''}
   ${statsView()}`;
   $('#phs').onchange=()=>render();
