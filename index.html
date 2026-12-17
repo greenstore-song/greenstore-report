@@ -378,7 +378,9 @@ async function save(){
   if(items.some(x=>(x.custom&&!String(x.name).trim())||!(+x.qty>0)||x.price===''))return e.textContent='발주 품목은 품목·수량·단가를 모두 입력해 주세요.';
   const b=$('#save');b.disabled=true;
   const pv=vw==='prev';
-  try{const nr=await rpc('w_save',{p_token:tok,p_id:R().id,p_date:pv?S.prev.date:null,p_sales:draft.sales.map(s=>({lines:s.lines.map(l=>({product_id:l.custom?null:l.product_id,name:l.name,qty:+l.qty,price:+l.price}))})),p_items:items.map(l=>({product_id:l.custom?null:l.product_id,name:l.name,qty:+l.qty,price:+l.price})),p_none:draft.none,p_memo:draft.memo});if(pv)S.prevs[pi]=nr;else S.reports[ti]=nr;sel();
+  const sv=async a=>{try{return await rpc('w_save',a)}catch(er){const L=pv?S.prevs:S.reports;
+      if(/Could not find the function/i.test(er.message||'')&&R()===L[L.length-1]){const {p_id,...rest}=a;return await rpc('w_save',rest)}throw er}};
+  try{const nr=await sv({p_token:tok,p_id:R().id,p_date:pv?S.prev.date:null,p_sales:draft.sales.map(s=>({lines:s.lines.map(l=>({product_id:l.custom?null:l.product_id,name:l.name,qty:+l.qty,price:+l.price}))})),p_items:items.map(l=>({product_id:l.custom?null:l.product_id,name:l.name,qty:+l.qty,price:+l.price})),p_none:draft.none,p_memo:draft.memo});if(pv)S.prevs[pi]=nr;else S.reports[ti]=nr;sel();
     draft.items=items;const miss=[!draft.none&&!items.length&&'발주(품목 또는 발주 없음)',!draft.memo.trim()&&'근무 특이사항',!pv&&!nr.clock_out&&'퇴근 사진'].filter(Boolean);
     toast(miss.length?`저장했어요. ${pv?'오늘':'내일'} 밤 12시 전까지 남은 것: ${miss.join(', ')}`:'보고를 모두 마쳤어요');stats=await rpc('w_stats',{p_token:tok}).catch(()=>stats);hist=null;render()}
   catch(er){e.textContent=er.message;b.disabled=false}
