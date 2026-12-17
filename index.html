@@ -331,7 +331,7 @@ function reportForm(done){
     <button type="button" id="add">+ 품목 추가</button><div class="tot"><span>발주 합계</span><span id="tot">${won(tot)}원</span></div></div>`}</div>
   <div class="blk k3"><div class="bhd"><span class="bno">3</span><label for="memo">근무 특이사항<span class="req">필수</span></label></div><textarea id="memo" placeholder="예: 시식 반응 좋음, 오후 재고 소진, 약사님 추가 발주 요청">${esc(draft.memo)}</textarea></div>
   <p class="err" id="ferr"></p><button class="p" id="save">저장</button><p class="meta" style="margin:0;text-align:center">판매 중간에도 언제든 저장할 수 있어요. 발주와 특이사항까지 넣어야 보고 완료가 돼요.</p>
-  ${R()?'<button type="button" id="copyRep">보고 복사</button><p class="meta" style="margin:0;text-align:center">저장된 내용이 당일 보고 요약으로 복사돼요.</p>':''}</section>`;
+  ${R()?'<button type="button" id="copyRep">보고 복사</button><p class="meta" style="margin:0;text-align:center">저장된 내용이 당일 보고 요약으로 복사돼요.</p><p class="err" id="copyMsg" style="margin:0;text-align:center" hidden></p>':''}</section>`;
 }
 const num=v=>String(v).replace(/[^\d]/g,'');
 /* 보고 복사 */
@@ -361,6 +361,8 @@ async function copyReport(){
   if(nz(mkDraft(r))!==nz(draft)){toast('바꾼 내용이 아직 저장되지 않았어요. 저장을 먼저 눌러 주세요.');return}
   const t=repText(r,vw==='prev'?S.prev.date:S.date);
   try{await navigator.clipboard.writeText(t)}catch(e){const a=document.createElement('textarea');a.value=t;a.style.position='fixed';a.style.opacity='0';document.body.appendChild(a);a.select();try{document.execCommand('copy')}catch(_){}a.remove()}
+  const ms=[!r.clock_out&&'퇴근 사진',...missOf(r)].filter(Boolean),others=nagList().filter(x=>x.r.id!==r.id).length,cm=$('#copyMsg');
+  if(cm){cm.hidden=!(ms.length||others);cm.textContent=ms.length?`복사는 됐지만 아직 미보고예요. 빠진 항목: ${ms.join(', ')}. 입력하고 저장해야 보고가 끝나요.`+(others?` 다른 미완료 보고도 ${others}건 있어요.`:''):others?`이 보고는 완료예요. 다른 미완료 보고가 ${others}건 있어요. 맨 위 안내를 확인해 주세요.`:''}
   const b=$('#copyRep');if(b){b.textContent='보고를 복사했어요';b.classList.add('done');clearTimeout(copyReport.h);copyReport.h=setTimeout(()=>{b.textContent='보고 복사';b.classList.remove('done')},2500)}}
 function bindForm(){
   const f=$('#rf');
