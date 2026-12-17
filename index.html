@@ -69,6 +69,8 @@ ol.steps{margin:4px 0 12px;padding-inline-start:1.3em;display:grid;gap:4px}summa
 .kp div{background:var(--card);padding:12px 14px}.kp b{display:block;font-size:24px;font-weight:800;color:var(--g)}
 .list{display:grid;gap:8px}.it{border:1px solid var(--line);border-radius:12px;padding:10px 12px;display:grid;gap:2px}
 .err{color:var(--red);font-size:14px}
+.nag{border:2px solid var(--red);border-radius:var(--r);padding:14px 16px;background:color-mix(in srgb,var(--red) 8%,var(--bg));display:grid;gap:10px}
+.nag h2{margin:0;color:var(--red);font-size:18px}.nag p{margin:0}.nag .go{justify-self:start}
 #cam{position:fixed;top:0;left:0;right:0;height:100vh;height:100dvh;background:#000;display:none;flex-direction:column;z-index:20}
 #cam.on{display:flex}#cam video{flex:1;width:100%;object-fit:cover;min-height:0}
 #cam .bar{display:flex;gap:10px;padding:14px 14px calc(22px + env(safe-area-inset-bottom));justify-content:center;background:#000;flex:none}
@@ -100,10 +102,10 @@ const man=n=>{n=Number(n||0);return n>=10000?(Math.round(n/1000)/10).toLocaleStr
 const hm=t=>t?new Date(t).toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit',hour12:false,timeZone:'Asia/Seoul'}):'';
 const dlab=d=>{const x=new Date(d+'T00:00:00');return `${x.getMonth()+1}/${x.getDate()}(${'일월화수목금토'[x.getDay()]})`};
 let tok=null;try{tok=localStorage.getItem('gs_tok')}catch(e){}
-let S=null,draft=null,stats=null,vw='today',dr={},pick='',plc={name:'',addr:''},ti=0,pi=0,nx=false;
+let S=null,draft=null,stats=null,vw='today',dr={},pick='',plc={name:'',addr:''},ti=0,pix=0,nx=false;
 const R=()=>vw==='prev'?S.prev:S.report;
 /* 하루 여러 근무: S.reports(오늘)·S.prevs(어제) 중 고른 건이 S.report·S.prev. nx=새 근무 출근 준비 중 */
-function sel(){S.report=nx?null:(S.reports[ti]||null);S.prev=S.prevs[pi]||null;const r=R();draft=r?(dr[r.id]??=mkDraft(r)):mkDraft(null)}
+function sel(){S.report=nx?null:(S.reports[ti]||null);S.prev=S.prevs[pix]||null;const r=R();draft=r?(dr[r.id]??=mkDraft(r)):mkDraft(null)}
 const pname=x=>x.pharmacy_id?(ph(x.pharmacy_id)?.name||''):(x.custom_place||'');
 const mkDraft=r=>({sales:(r?.sales_items||[]).map(s=>({lines:s.lines.map(l=>({product_id:l.product_id||'',name:l.name,qty:l.qty,price:l.price,custom:!l.product_id}))})),items:(r?.order_items||[]).map(l=>({product_id:l.product_id||'',name:l.name,qty:l.qty,price:l.price,custom:!l.product_id})),none:!!r?.order_none,memo:r?.memo||''});
 const isDone=r=>!!(r&&r.clock_in&&r.clock_out&&r.memo&&(r.order_none||(r.order_items||[]).length));
@@ -187,7 +189,7 @@ async function load(){
   $('#who').innerHTML=`${esc(S.worker.name)}님 <button class="q" id="lo">로그아웃</button>`;$('#lo').onclick=()=>logout();
   if(!permOK&&!(await gate()))return;
   S.reports=S.reports||(S.report?[S.report]:[]);S.prevs=S.prevs||(S.prev?[S.prev]:[]);dr={};nx=false;
-  ti=Math.max(0,S.reports.length-1);pi=Math.max(0,S.prevs.findIndex(x=>!isDone(x)));if(pi<0||!S.prevs[pi])pi=Math.max(0,S.prevs.length-1);
+  ti=Math.max(0,S.reports.length-1);pix=Math.max(0,S.prevs.findIndex(x=>!isDone(x)));if(!S.prevs[pix])pix=Math.max(0,S.prevs.length-1);
   if(!S.prevs.length)vw='today';else if(!S.reports.length&&S.prevs.some(x=>!isDone(x)))vw='prev';sel();
   render();
 }
@@ -200,7 +202,7 @@ function render(){
   const off=r?r.off_schedule:custom;
   const myP=S.my_places||[];
   const cr=R(),done=isDone(cr);
-  app.innerHTML=`<div class="hello"><h1>${dlab(S.date)} 오늘 근무</h1>
+  app.innerHTML=`${nagView()}<div class="hello"><h1>${dlab(S.date)} 오늘 근무</h1>
    <p class="meta">${sch.length?'오늘 일정: '+sch.map(s=>esc(ph(s.pharmacy_id)?.name||'')+' '+esc(s.start||'')+'–'+esc(s.end||'')).join(', '):'오늘 잡힌 일정이 없어요. 근무하셨다면 근무지를 고르고 출근하세요.'}</p></div>
   <section class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><h2>출퇴근${S.reports.length>1||nx?` <span class="meta">${nx?S.reports.length+1:ti+1}번째 근무</span>`:''}</h2>${off?'<span class="pill w">일정 외 근무</span>':cur?'<span class="pill">일정대로</span>':''}</div>
    ${shTabs()}
@@ -221,14 +223,24 @@ function render(){
   const pi=$('#plc'),pa=$('#pad');if(pi){pi.oninput=()=>{plc.name=pi.value;const m=myP.find(x=>x.name===pi.value);if(m&&!pa.value){pa.value=m.addr||'';plc.addr=pa.value}};pa.oninput=()=>plc.addr=pa.value}
   app.querySelectorAll('[data-plc]').forEach(b=>b.onclick=()=>{const m=myP[+b.dataset.plc];plc={name:m.name,addr:m.addr||''};pi.value=plc.name;pa.value=plc.addr});
   app.querySelectorAll('[data-punch]').forEach(b=>b.onclick=()=>punch(b.dataset.punch));
+  app.querySelectorAll('[data-nag]').forEach(b=>b.onclick=()=>{const x=nagList()[+b.dataset.nag];if(!x)return;nx=false;vw=x.w;if(x.w==='prev')pix=x.i;else ti=x.i;sel();render();$('#rf')?.scrollIntoView({block:'start',behavior:'smooth'})});
   app.querySelectorAll('[data-ti]').forEach(b=>b.onclick=()=>{ti=+b.dataset.ti;nx=false;vw='today';sel();render()});
-  app.querySelectorAll('[data-pi]').forEach(b=>b.onclick=()=>{pi=+b.dataset.pi;sel();render()});
+  app.querySelectorAll('[data-pi]').forEach(b=>b.onclick=()=>{pix=+b.dataset.pi;sel();render()});
   const ns=$('#newSh');if(ns)ns.onclick=()=>{nx=true;vw='today';pick='';plc={name:'',addr:''};sel();render();window.scrollTo({top:0,behavior:'smooth'})};
   const no=$('#noSh');if(no)no.onclick=()=>{nx=false;sel();render()};
   app.querySelectorAll('[data-vw]').forEach(b=>b.onclick=()=>{vw=b.dataset.vw;sel();render();$('#vws')?.scrollIntoView({block:'start',behavior:'smooth'})});
   if(cr)bindForm();
   bindStats();
 }
+/* 미완료 보고 안내: 퇴근을 찍었는데 보고가 안 끝난 건, 어제 미완료 건 */
+const missOf=r=>[!(r.order_none||(r.order_items||[]).length)&&'발주',!r.memo&&'특이사항'].filter(Boolean);
+function nagList(){const L=[];
+  S.reports.forEach((r,i)=>{if(r.clock_out&&!isDone(r))L.push({w:'today',i,r,t:`오늘 ${esc(pname(r))}`})});
+  S.prevs.forEach((r,i)=>{if(!isDone(r))L.push({w:'prev',i,r,t:`어제 ${dlab(r.date)} ${esc(pname(r))}`})});return L}
+function nagView(){const L=nagList();if(!L.length)return '';
+  return `<section class="nag" id="nag"><h2>미완료 보고가 ${L.length}건 있어요</h2>
+   ${L.map((x,k)=>`<div><p><b>${x.t}</b> 보고에 <b>${missOf(x.r).join(', ')||'빠진 항목'}</b>이 비어 있어요.${x.w==='prev'?' 오늘 밤 12시가 지나면 고칠 수 없어요.':''}</p><button type="button" class="p go" data-nag="${k}">지금 보고 완료하기</button></div>`).join('')}
+   <p class="meta">발주(없으면 "발주 없음")와 특이사항까지 넣고 저장해야 보고가 끝나요.</p></section>`}
 function shTabs(){const L=S.reports;if(L.length<2&&!nx)return '';
   return `<div class="seg sh">${L.map((x,i)=>`<button type="button" data-ti="${i}" class="${!nx&&i===ti?'on':''}">${i+1}. ${esc(pname(x))}<small class="vd">${hm(x.clock_in)}–${x.clock_out?hm(x.clock_out):'근무 중'}${isDone(x)?'':' · 보고 미완료'}</small></button>`).join('')}${nx?'<button type="button" class="on">새 근무<small class="vd">출근 전</small></button>':''}</div>`}
 function pun(k,lab){
@@ -281,6 +293,7 @@ async function punch(k){
     if(k==='in'){S.reports.push(S.report);ti=S.reports.length-1;nx=false;vw='today'}else S.reports[ti]=S.report;sel();
     stats=await rpc('w_stats',{p_token:tok}).catch(()=>stats);
     toast(`${k==='in'?'출근':'퇴근'} ${hm(S.report['clock_'+k])} 기록${flagText(k,S.report['clock_'+k])}`);render();
+    if(k==='out'&&!isDone(S.report)){toast(`퇴근 ${hm(S.report.clock_out)} 기록. 아직 보고가 안 끝났어요: ${missOf(S.report).join(', ')}`);setTimeout(()=>$('#rf')?.scrollIntoView({block:'start',behavior:'smooth'}),300)}
   }catch(e){toast(e.message)}
 }
 
@@ -309,7 +322,7 @@ function reportForm(done){
   return `<section class="card" id="rf"><div style="display:flex;justify-content:space-between;align-items:center"><h2>일일 보고</h2><span class="pill ${done?'':'w'}">${done?'보고 완료':'보고 미완료'}</span></div>
   <p class="meta">${vw==='prev'?`어제(${dlab(S.prev.date)}) 보고예요. 오늘 밤 12시 전까지 고칠 수 있어요. 출퇴근 기록은 고칠 수 없어요.`:'보고는 오늘 안에 꼭 마쳐 주세요. 보고한 판매·발주·특이사항에 틀린 게 있으면 내일 밤 12시 전까지 고칠 수 있어요.'}</p>
   ${(()=>{const r=R();if(done||!r)return '';const m=[!(r.order_none||(r.order_items||[]).length)&&'발주',!r.memo&&'근무 특이사항',!r.clock_out&&(vw==='prev'?'퇴근 미기록(관리자에게 알려 주세요)':'퇴근 사진')].filter(Boolean);return m.length?`<p class="err" style="margin:0">보고 완료까지 남은 것: ${m.join(', ')}</p>`:''})()}
-  ${vw==='prev'&&S.prevs.length>1?`<div class="seg sh">${S.prevs.map((x,i)=>`<button type="button" data-pi="${i}" class="${i===pi?'on':''}">${i+1}. ${esc(pname(x))}<small class="vd">${isDone(x)?'보고 완료':'보고 미완료'}</small></button>`).join('')}</div>`:''}
+  ${vw==='prev'&&S.prevs.length>1?`<div class="seg sh">${S.prevs.map((x,i)=>`<button type="button" data-pi="${i}" class="${i===pix?'on':''}">${i+1}. ${esc(pname(x))}<small class="vd">${isDone(x)?'보고 완료':'보고 미완료'}</small></button>`).join('')}</div>`:''}
   ${vw==='today'&&S.reports.length>1?`<p class="meta" style="margin:0"><b>${esc(pname(R()))}</b> 근무 보고예요. 다른 약국 보고는 위 출퇴근 칸에서 약국을 눌러 바꿔요.</p>`:''}
   ${salesBlock()}
   <div class="blk k2"><div class="bhd"><span class="bno">2</span><span>발주(재주문)<span class="req">필수</span></span></div>
@@ -380,7 +393,7 @@ async function save(){
   const pv=vw==='prev';
   const sv=async a=>{try{return await rpc('w_save',a)}catch(er){const L=pv?S.prevs:S.reports;
       if(/Could not find the function/i.test(er.message||'')&&R()===L[L.length-1]){const {p_id,...rest}=a;return await rpc('w_save',rest)}throw er}};
-  try{const nr=await sv({p_token:tok,p_id:R().id,p_date:pv?S.prev.date:null,p_sales:draft.sales.map(s=>({lines:s.lines.map(l=>({product_id:l.custom?null:l.product_id,name:l.name,qty:+l.qty,price:+l.price}))})),p_items:items.map(l=>({product_id:l.custom?null:l.product_id,name:l.name,qty:+l.qty,price:+l.price})),p_none:draft.none,p_memo:draft.memo});if(pv)S.prevs[pi]=nr;else S.reports[ti]=nr;sel();
+  try{const nr=await sv({p_token:tok,p_id:R().id,p_date:pv?S.prev.date:null,p_sales:draft.sales.map(s=>({lines:s.lines.map(l=>({product_id:l.custom?null:l.product_id,name:l.name,qty:+l.qty,price:+l.price}))})),p_items:items.map(l=>({product_id:l.custom?null:l.product_id,name:l.name,qty:+l.qty,price:+l.price})),p_none:draft.none,p_memo:draft.memo});if(pv)S.prevs[pix]=nr;else S.reports[ti]=nr;sel();
     draft.items=items;const miss=[!draft.none&&!items.length&&'발주(품목 또는 발주 없음)',!draft.memo.trim()&&'근무 특이사항',!pv&&!nr.clock_out&&'퇴근 사진'].filter(Boolean);
     toast(miss.length?`저장했어요. ${pv?'오늘':'내일'} 밤 12시 전까지 남은 것: ${miss.join(', ')}`:'보고를 모두 마쳤어요');stats=await rpc('w_stats',{p_token:tok}).catch(()=>stats);hist=null;render()}
   catch(er){e.textContent=er.message;b.disabled=false}
