@@ -30,6 +30,7 @@ button:disabled{opacity:.45;cursor:default}
 :focus-visible{outline:3px solid var(--g);outline-offset:2px}
 .row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .pun{display:grid;gap:6px;align-content:start;padding:12px;border-radius:12px;background:var(--pan)}
+.rt{display:grid;gap:4px;margin-top:2px}.rt button{border:1px solid var(--g);background:#fff;border-radius:999px;min-height:36px;font-size:14px;justify-self:start;padding:6px 12px;font-weight:700}.rt .meta{font-size:12px;line-height:1.4}
 .tm{font-size:28px;font-weight:800;font-variant-numeric:tabular-nums}
 .thumb{width:100%;max-width:140px;aspect-ratio:4/3;object-fit:cover;border-radius:10px}
 .pill{display:inline-block;font-size:12px;font-weight:800;padding:2px 10px;border-radius:999px;background:var(--pan);color:var(--g)}
@@ -186,6 +187,7 @@ function blockView(c,g){
 /* 오늘 */
 async function load(){
   try{[S,stats]=await Promise.all([rpc('w_today',{p_token:tok}),rpc('w_stats',{p_token:tok})])}catch(e){if(tok)app.innerHTML=`<p class="err">${esc(e.message)}</p>`;return}
+  if(S&&S.server_now)skew=new Date(S.server_now).getTime()-Date.now();
   $('#who').innerHTML=`${esc(S.worker.name)}님 <button class="q" id="lo">로그아웃</button>`;$('#lo').onclick=()=>logout();
   if(!permOK&&!(await gate()))return;
   S.reports=S.reports||(S.report?[S.report]:[]);S.prevs=S.prevs||(S.prev?[S.prev]:[]);dr={};nx=false;
@@ -215,7 +217,7 @@ function render(){
    <div class="row">${pun('in','출근')}${pun('out','퇴근')}</div>
    ${r&&r.clock_out&&ti===S.reports.length-1?'<button type="button" id="newSh">+ 다른 약국 출근하기</button><p class="meta" style="margin:0">오전·오후처럼 하루에 약국 여러 곳을 근무하면, 퇴근한 뒤 여기서 다음 약국 출근 사진을 찍어요. 몇 곳이든 같은 방법이고, 보고는 약국마다 따로 써요.</p>':''}
    ${nx?'<button type="button" class="q" id="noSh">새 근무 취소</button>':''}
-   <p class="meta">출근·퇴근 사진은 <b>약국 간판이 보이게</b> 찍어요. 시각은 서버 시각으로 기록되고 고칠 수 없어요. 사진은 앱 카메라로 바로 찍은 것만 받습니다.</p></section>
+   <p class="meta">출근·퇴근 사진은 <b>약국 간판이 보이게</b> 찍어요. 시각은 서버 시각으로 기록돼요. 사진이 잘못 찍혔으면 찍은 뒤 5분 안에만 다시 찍을 수 있어요. 사진은 앱 카메라로 바로 찍은 것만 받습니다.</p></section>
   ${S.prevs.length?`<div class="seg" id="vws"><button type="button" data-vw="today" class="${vw==='today'?'on':''}">오늘 보고<small class="vd">${dlab(S.date)}</small></button><button type="button" data-vw="prev" class="${vw==='prev'?'on':''}">어제 보고<small class="vd">${dlab(S.prevs[0].date)}${S.prevs.every(isDone)?'':' · 미완료'}</small></button></div>`:''}
   ${cr?reportForm(done):vw==='today'&&(S.prevs.length||nx)?`<section class="card"><p class="meta">${nx?'다음 약국 출근을 기록하면 그 약국 보고를 쓸 수 있어요.':'오늘 출근을 기록하면 오늘 보고를 쓸 수 있어요.'}</p></section>`:''}
   ${statsView()}`;
@@ -223,6 +225,7 @@ function render(){
   const pi=$('#plc'),pa=$('#pad');if(pi){pi.oninput=()=>{plc.name=pi.value;const m=myP.find(x=>x.name===pi.value);if(m&&!pa.value){pa.value=m.addr||'';plc.addr=pa.value}};pa.oninput=()=>plc.addr=pa.value}
   app.querySelectorAll('[data-plc]').forEach(b=>b.onclick=()=>{const m=myP[+b.dataset.plc];plc={name:m.name,addr:m.addr||''};pi.value=plc.name;pa.value=plc.addr});
   app.querySelectorAll('[data-punch]').forEach(b=>b.onclick=()=>punch(b.dataset.punch));
+  app.querySelectorAll('[data-retake]').forEach(b=>b.onclick=()=>punch(b.dataset.retake,true));
   app.querySelectorAll('[data-nag]').forEach(b=>b.onclick=()=>{const x=nagList()[+b.dataset.nag];if(!x)return;nx=false;vw=x.w;if(x.w==='prev')pix=x.i;else ti=x.i;sel();render();$('#rf')?.scrollIntoView({block:'start',behavior:'smooth'})});
   app.querySelectorAll('[data-ti]').forEach(b=>b.onclick=()=>{ti=+b.dataset.ti;nx=false;vw='today';sel();render()});
   app.querySelectorAll('[data-pi]').forEach(b=>b.onclick=()=>{pix=+b.dataset.pi;sel();render()});
@@ -245,10 +248,18 @@ function shTabs(){const L=S.reports;if(L.length<2&&!nx)return '';
   return `<div class="seg sh">${L.map((x,i)=>`<button type="button" data-ti="${i}" class="${!nx&&i===ti?'on':''}">${i+1}. ${esc(pname(x))}<small class="vd">${hm(x.clock_in)}–${x.clock_out?hm(x.clock_out):'근무 중'}${isDone(x)?'':' · 보고 미완료'}</small></button>`).join('')}${nx?'<button type="button" class="on">새 근무<small class="vd">출근 전</small></button>':''}</div>`}
 function pun(k,lab){
   const r=S.report||{},t=r['clock_'+k],th=r['clock_'+k+'_thumb'];
-  if(t)return `<div class="pun"><span class="meta">${lab}</span><span class="tm">${hm(t)}${fxTag(r,k)}</span>${flag(k,r['clock_'+k+'_fix']||t)}${th?`<img class="thumb" src="${esc(th)}" alt="${lab} 사진">`:''}<span class="meta">${geo(r,k)}</span></div>`;
+  if(t)return `<div class="pun"><span class="meta">${lab}</span><span class="tm">${hm(t)}${fxTag(r,k)}</span>${flag(k,r['clock_'+k+'_fix']||t)}${th?`<img class="thumb" src="${esc(th)}" alt="${lab} 사진">`:''}<span class="meta">${geo(r,k)}</span>${retakeBox(r,k,lab)}</div>`;
   const dis=k==='out'&&!r.clock_in;
   return `<div class="pun"><span class="meta">${lab}${plan2(k)}</span><button class="p" data-punch="${k}" ${dis?'disabled':''}>${lab} 사진 찍기</button>${dis?'<span class="meta">출근 먼저</span>':''}</div>`;
 }
+/* 사진 다시 찍기: 처음 찍은 뒤 5분 안 (서버가 최종 확인) */
+const RETAKE_MIN=5;
+const retakeLeft=(r,k)=>{const t0=r['clock_'+k+'_first']||r['clock_'+k];if(!t0||r['clock_'+k+'_fix']||vw!=='today'||nx)return 0;
+  if(k==='in'&&r.clock_out)return 0;if(k==='out'&&S.reports.indexOf(r)!==S.reports.length-1)return 0;
+  return new Date(t0).getTime()+RETAKE_MIN*6e4-(Date.now()+skew)};
+function retakeBox(r,k,lab){const ms=retakeLeft(r,k);if(ms<=0)return '';
+  clearTimeout(retakeBox['h'+k]);retakeBox['h'+k]=setTimeout(()=>document.querySelectorAll('[data-rt="'+k+'"]').forEach(e=>e.remove()),ms);
+  return `<div class="rt" data-rt="${k}"><button type="button" class="q sm" data-retake="${k}">다시 찍기</button><span class="meta">잘못 찍혔으면 ${hm(new Date(new Date(r['clock_'+k+'_first']||r['clock_'+k]).getTime()+RETAKE_MIN*6e4))}까지 다시 찍을 수 있어요. 다시 찍은 사진의 시각·위치로 기록돼요.</span></div>`}
 const fxTag=(r,k)=>r&&r['clock_'+k+'_fix']?` <span class="pill fx">관리자 수정 (${hm(r['clock_'+k+'_fix'])})</span>`:'';
 const fxT=(r,k)=>r&&r['clock_'+k+'_fix']?` (관리자 수정 ${hm(r['clock_'+k+'_fix'])})`:'';
 const dm=d=>d>=60?`${Math.floor(d/60)}시간${d%60?' '+d%60+'분':''}`:d+'분';
@@ -266,7 +277,7 @@ function geo(r,k){const la=r['clock_'+k+'_lat'],ln=r['clock_'+k+'_lng'];if(la==n
   if(p&&p.lat!=null){const d=dist({lat:p.lat,lng:p.lng},{lat:la,lng:ln});return `매장에서 ${d<1000?Math.round(d)+'m':(d/1000).toFixed(1)+'km'}`}return '위치 기록됨'}
 
 /* 카메라 */
-let stream=null,camTick=null;
+let stream=null,camTick=null,skew=0;
 function fitCam(){const h=window.visualViewport?.height||innerHeight;$('#cam').style.height=h+'px'}
 function openCam(){return new Promise(async(res,rej)=>{
   if(!navigator.mediaDevices?.getUserMedia)return rej(new Error('이 브라우저에서는 카메라를 쓸 수 없어요. 크롬이나 사파리로 열어 주세요.'));
@@ -281,9 +292,10 @@ function openCam(){return new Promise(async(res,rej)=>{
 function shrink(v,w,h,max,q){const s=Math.min(1,max/Math.max(w,h)),c=document.createElement('canvas');c.width=Math.round(w*s);c.height=Math.round(h*s);c.getContext('2d').drawImage(v,0,0,c.width,c.height);return {canvas:c,url:c.toDataURL('image/jpeg',q)}}
 const toBlob=c=>new Promise(r=>c.toBlob(r,'image/jpeg',.8));
 const getPos=()=>new Promise(res=>{if(!navigator.geolocation)return res({err:'none'});navigator.geolocation.getCurrentPosition(p=>{lastPos={lat:p.coords.latitude,lng:p.coords.longitude,acc:p.coords.accuracy,t:Date.now()};res(lastPos)},e=>res(e.code!==1&&lastPos&&Date.now()-lastPos.t<30*6e4?lastPos:{err:e.code===1?'denied':'fail'}),{enableHighAccuracy:true,timeout:15000,maximumAge:0})});
-async function punch(k){
+async function punch(k,re){
   const pid=S.report?S.report.pharmacy_id:(pick==='__c'?null:pick);
-  if(!S.report&&!pid&&plc.name.trim().length<2){toast('근무지 약국 이름을 입력해 주세요');$('#plc')?.focus();return}
+  if(re&&!S.report)return;
+  if(!re&&!S.report&&!pid&&plc.name.trim().length<2){toast('근무지 약국 이름을 입력해 주세요');$('#plc')?.focus();return}
   const posP=getPos();let shot;
   try{shot=await openCam()}catch(e){if(e&&e.denied){permOK=false;blockView('denied','ok');return}if(e)toast(e.message);return}
   toast('기록 중…');
@@ -291,6 +303,9 @@ async function punch(k){
   try{pos=await posP;if(pos.err){if(pos.err==='fail'){toast('위치를 확인하지 못했어요. 위치(GPS)를 켜고 다시 눌러 주세요.');return}permOK=false;blockView('ok',pos.err);return}
     const path=`${S.worker.id}/${S.date}/${k}-${crypto.randomUUID()}.jpg`;
     await upload(path,await toBlob(shot.big.canvas));
+    if(re){S.report=await rpc('w_retake',{p_token:tok,p_id:S.report.id,p_kind:k,p_photo:path,p_thumb:shot.sm.url,p_lat:pos?.lat??null,p_lng:pos?.lng??null,p_acc:pos?.acc??null});
+      S.reports[ti]=S.report;sel();stats=await rpc('w_stats',{p_token:tok}).catch(()=>stats);
+      toast(`${k==='in'?'출근':'퇴근'} 사진을 다시 찍었어요. ${hm(S.report['clock_'+k])}로 기록${flagText(k,S.report['clock_'+k])}`);render();return}
     S.report=await rpc('w_punch',{p_token:tok,p_kind:k,p_pharmacy:pid||null,p_place:pid?null:plc.name.trim(),p_addr:pid?null:plc.addr.trim(),p_photo:path,p_thumb:shot.sm.url,p_lat:pos?.lat??null,p_lng:pos?.lng??null,p_acc:pos?.acc??null});
     if(k==='in'){S.reports.push(S.report);ti=S.reports.length-1;nx=false;vw='today'}else S.reports[ti]=S.report;sel();
     stats=await rpc('w_stats',{p_token:tok}).catch(()=>stats);
