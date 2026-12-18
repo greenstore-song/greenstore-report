@@ -213,7 +213,7 @@ function render(){
    <label>주소나 지역<input id="pad" maxlength="120" placeholder="예: OO시 OO동" value="${esc(plc.addr)}"></label>
    <p class="meta" style="margin:0">전에 간 곳이면 위 이름을 눌러 같은 이름으로 넣어 주세요. 이름이 다르면 매출이 따로 집계돼요.</p>`:''}`}
    <div class="row">${pun('in','출근')}${pun('out','퇴근')}</div>
-   ${r&&r.clock_out&&ti===S.reports.length-1?'<button type="button" id="newSh">+ 다른 약국 출근하기</button><p class="meta" style="margin:0">오전·오후처럼 하루에 약국 두 곳을 근무하면, 퇴근한 뒤 여기서 다음 약국 출근 사진을 찍어요. 보고도 약국마다 따로 써요.</p>':''}
+   ${r&&r.clock_out&&ti===S.reports.length-1?'<button type="button" id="newSh">+ 다른 약국 출근하기</button><p class="meta" style="margin:0">오전·오후처럼 하루에 약국 여러 곳을 근무하면, 퇴근한 뒤 여기서 다음 약국 출근 사진을 찍어요. 몇 곳이든 같은 방법이고, 보고는 약국마다 따로 써요.</p>':''}
    ${nx?'<button type="button" class="q" id="noSh">새 근무 취소</button>':''}
    <p class="meta">출근·퇴근 사진은 <b>약국 간판이 보이게</b> 찍어요. 시각은 서버 시각으로 기록되고 고칠 수 없어요. 사진은 앱 카메라로 바로 찍은 것만 받습니다.</p></section>
   ${S.prevs.length?`<div class="seg" id="vws"><button type="button" data-vw="today" class="${vw==='today'?'on':''}">오늘 보고<small class="vd">${dlab(S.date)}</small></button><button type="button" data-vw="prev" class="${vw==='prev'?'on':''}">어제 보고<small class="vd">${dlab(S.prevs[0].date)}${S.prevs.every(isDone)?'':' · 미완료'}</small></button></div>`:''}
